@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Tab Auto Reloader</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      width: 320px;
+      padding: 16px;
+      margin: 0;
+      background-color: #f9f9fb;
+      color: #222;
+    }
+    h2 {
+      font-size: 16px;
+      margin: 0 0 12px 0;
+      color: #0078d4;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: #444;
+    }
+    select, input[type="number"] {
+      width: 100%;
+      padding: 6px 8px;
+      margin-bottom: 12px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      box-sizing: border-box;
+      font-size: 13px;
+    }
+    .radio-group {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 12px;
+      font-size: 13px;
+    }
+    .radio-group label {
+      font-weight: normal;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+    .range-inputs {
+      display: flex;
+      gap: 8px;
+    }
+    .range-inputs div {
+      flex: 1;
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 14px;
+      font-size: 12px;
+    }
+    .btn-group {
+      display: flex;
+      gap: 8px;
+    }
+    button {
+      flex: 1;
+      padding: 8px;
+      border: none;
+      border-radius: 4px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    #startBtn {
+      background-color: #0078d4;
+      color: white;
+    }
+    #startBtn:hover {
+      background-color: #005a9e;
+    }
+    #stopBtn {
+      background-color: #e1dfdd;
+      color: #333;
+    }
+    #stopBtn:hover {
+      background-color: #d2d0ce;
+    }
+    #status {
+      margin-top: 12px;
+      padding: 8px;
+      background: #eef6fc;
+      border-left: 3px solid #0078d4;
+      font-size: 12px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <h2>Tab Auto Reloader</h2>
+
+  <label for="tabSelect">Target Tab</label>
+  <select id="tabSelect"></select>
+
+  <label>Interval Mode</label>
+  <div class="radio-group">
+    <label><input type="radio" name="mode" value="fixed" checked> Fixed Time</label>
+    <label><input type="radio" name="mode" value="random"> Random Range</label>
+  </div>
+
+  <!-- Fixed Mode Input -->
+  <div id="fixedGroup">
+    <label for="fixedSeconds">Reload every (seconds)</label>
+    <input type="number" id="fixedSeconds" min="1" value="30">
+  </div>
+
+  <!-- Random Mode Inputs -->
+  <div id="randomGroup" style="display: none;">
+    <div class="range-inputs">
+      <div>
+        <label for="minSeconds">Min (sec)</label>
+        <input type="number" id="minSeconds" min="1" value="10">
+      </div>
+      <div>
+        <label for="maxSeconds">Max (sec)</label>
+        <input type="number" id="maxSeconds" min="1" value="60">
+      </div>
+    </div>
+  </div>
+
+  <div class="checkbox-row">
+    <input type="checkbox" id="bypassCache">
+    <label for="bypassCache" style="margin:0; font-weight:normal;">Hard reload (bypass cache)</label>
+  </div>
+
+  <div class="btn-group">
+    <button id="startBtn">Start</button>
+    <button id="stopBtn">Stop</button>
+  </div>
+
+  <div id="status"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
