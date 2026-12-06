@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Tab Auto Reloader",
-  "version": "1.0.0",
-  "description": "Reloads selected tabs on a fixed or randomized interval.",
+  "version": "1.0.2",
+  "description": "Reloads selected tabs on fixed or random intervals with live icon counter and active/idle conditions.",
   "permissions": [
     "tabs",
     "alarms",
-    "storage"
+    "storage",
+    "offscreen"
   ],
   "background": {
     "service_worker": "background.js"
