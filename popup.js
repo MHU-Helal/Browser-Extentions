@@ -1,3 +1,9 @@
+const timerTabBtn = document.getElementById("timerTabBtn");
+const aboutTabBtn = document.getElementById("aboutTabBtn");
+const timerView = document.getElementById("timerView");
+const aboutView = document.getElementById("aboutView");
+const extVersionSpan = document.getElementById("extVersion");
+
 const tabSelect = document.getElementById("tabSelect");
 const fixedGroup = document.getElementById("fixedGroup");
 const randomGroup = document.getElementById("randomGroup");
@@ -12,6 +18,17 @@ const modeRadios = document.querySelectorAll('input[name="mode"]');
 let liveTimerId = null;
 let hasHydratedFormForTab = false;
 
+function setActiveView(viewName) {
+  const isAbout = viewName === "about";
+  aboutView.style.display = isAbout ? "block" : "none";
+  timerView.style.display = isAbout ? "none" : "block";
+  aboutTabBtn.classList.toggle("active", isAbout);
+  timerTabBtn.classList.toggle("active", !isAbout);
+}
+
+timerTabBtn.addEventListener("click", () => setActiveView("timer"));
+aboutTabBtn.addEventListener("click", () => setActiveView("about"));
+
 modeRadios.forEach((radio) => {
   radio.addEventListener("change", (e) => {
     if (e.target.value === "random") {
@@ -25,6 +42,11 @@ modeRadios.forEach((radio) => {
 });
 
 async function init() {
+  const manifestData = chrome.runtime.getManifest();
+  if (extVersionSpan && manifestData?.version) {
+    extVersionSpan.textContent = manifestData.version;
+  }
+
   const tabs = await chrome.tabs.query({ currentWindow: true });
   const data = await chrome.storage.local.get("tasks");
   const tasks = data.tasks || {};

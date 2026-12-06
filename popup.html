@@ -6,16 +6,43 @@
   <style>
     body {
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      width: 330px;
+      width: 340px;
       padding: 16px;
       margin: 0;
       background-color: #f9f9fb;
       color: #222;
     }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #e5e7eb;
+    }
     h2 {
       font-size: 16px;
-      margin: 0 0 12px 0;
+      margin: 0;
       color: #0078d4;
+    }
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+    }
+    .nav-btn {
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid #d1d5db;
+      background: #ffffff;
+      color: #374151;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .nav-btn.active {
+      background: #0078d4;
+      color: #ffffff;
+      border-color: #0078d4;
     }
     label {
       display: block;
@@ -32,6 +59,7 @@
       border-radius: 4px;
       box-sizing: border-box;
       font-size: 13px;
+      background: #fff;
     }
     .radio-group {
       display: flex;
@@ -64,7 +92,7 @@
       display: flex;
       gap: 8px;
     }
-    button {
+    .action-btn {
       flex: 1;
       padding: 8px;
       border: none;
@@ -112,56 +140,138 @@
       font-weight: 600;
       color: #111;
     }
+    .about-card {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      padding: 12px;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .about-card h3 {
+      margin: 0 0 6px 0;
+      font-size: 14px;
+      color: #111827;
+    }
+    .about-meta {
+      color: #4b5563;
+      margin-bottom: 10px;
+    }
+    .about-section {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #f0f2f5;
+    }
+    .about-section-title {
+      font-weight: 600;
+      color: #1f2937;
+      margin-bottom: 4px;
+    }
+    .contact-list {
+      list-style: none;
+      padding: 0;
+      margin: 4px 0 0 0;
+    }
+    .contact-list li {
+      margin-bottom: 4px;
+    }
+    .contact-list a {
+      color: #0078d4;
+      text-decoration: none;
+      word-break: break-all;
+    }
+    .contact-list a:hover {
+      text-decoration: underline;
+    }
   </style>
 </head>
 <body>
-  <h2>Tab Auto Reloader</h2>
-
-  <label for="tabSelect">Target Tab</label>
-  <select id="tabSelect"></select>
-
-  <label>Interval Mode</label>
-  <div class="radio-group">
-    <label><input type="radio" name="mode" value="fixed" checked> Fixed Time</label>
-    <label><input type="radio" name="mode" value="random"> Random Range</label>
-  </div>
-
-  <div id="fixedGroup">
-    <label for="fixedSeconds">Reload every (seconds)</label>
-    <input type="number" id="fixedSeconds" min="1" value="30">
-  </div>
-
-  <div id="randomGroup" style="display: none;">
-    <div class="range-inputs">
-      <div>
-        <label for="minSeconds">Min (sec)</label>
-        <input type="number" id="minSeconds" min="1" value="10">
-      </div>
-      <div>
-        <label for="maxSeconds">Max (sec)</label>
-        <input type="number" id="maxSeconds" min="1" value="60">
-      </div>
+  <div class="header">
+    <h2>Tab Auto Reloader</h2>
+    <div class="nav-tabs">
+      <button type="button" id="timerTabBtn" class="nav-btn active">Timer</button>
+      <button type="button" id="aboutTabBtn" class="nav-btn">About</button>
     </div>
   </div>
 
-  <label for="conditionSelect">Reload Condition</label>
-  <select id="conditionSelect">
-    <option value="anytime" selected>Anytime (Active or Idle)</option>
-    <option value="idle">Idle Mode (Reload only when tab is inactive)</option>
-    <option value="active">Active Mode (Reload only when tab is active)</option>
-  </select>
+  <!-- Timer View -->
+  <div id="timerView">
+    <label for="tabSelect">Target Tab</label>
+    <select id="tabSelect"></select>
 
-  <div class="checkbox-row">
-    <input type="checkbox" id="bypassCache">
-    <label for="bypassCache" style="margin:0; font-weight:normal;">Hard reload (bypass cache)</label>
+    <label>Interval Mode</label>
+    <div class="radio-group">
+      <label><input type="radio" name="mode" value="fixed" checked> Fixed Time</label>
+      <label><input type="radio" name="mode" value="random"> Random Range</label>
+    </div>
+
+    <div id="fixedGroup">
+      <label for="fixedSeconds">Reload every (seconds)</label>
+      <input type="number" id="fixedSeconds" min="1" value="30">
+    </div>
+
+    <div id="randomGroup" style="display: none;">
+      <div class="range-inputs">
+        <div>
+          <label for="minSeconds">Min (sec)</label>
+          <input type="number" id="minSeconds" min="1" value="10">
+        </div>
+        <div>
+          <label for="maxSeconds">Max (sec)</label>
+          <input type="number" id="maxSeconds" min="1" value="60">
+        </div>
+      </div>
+    </div>
+
+    <label for="conditionSelect">Reload Condition</label>
+    <select id="conditionSelect">
+      <option value="anytime" selected>Anytime (Active or Idle)</option>
+      <option value="idle">Idle Mode (Reload only when tab is inactive)</option>
+      <option value="active">Active Mode (Reload only when tab is active)</option>
+    </select>
+
+    <div class="checkbox-row">
+      <input type="checkbox" id="bypassCache">
+      <label for="bypassCache" style="margin:0; font-weight:normal;">Hard reload (bypass cache)</label>
+    </div>
+
+    <div class="btn-group">
+      <button type="button" id="startBtn" class="action-btn">Start</button>
+      <button type="button" id="stopBtn" class="action-btn">Stop</button>
+    </div>
+
+    <div id="status"></div>
   </div>
 
-  <div class="btn-group">
-    <button id="startBtn">Start</button>
-    <button id="stopBtn">Stop</button>
-  </div>
+  <!-- About View -->
+  <div id="aboutView" style="display: none;">
+    <div class="about-card">
+      <h3>Tab Auto Reloader</h3>
+      <div class="about-meta">
+        Version <span id="extVersion">1.0.3</span> • Manifest V3<br>
+        Schedule tab reloads with fixed or random intervals, live icon counter, and idle/active controls.
+      </div>
 
-  <div id="status"></div>
+      <div class="about-section">
+        <div class="about-section-title">Developer</div>
+        <div>Developed by <strong>Decode MH</strong></div>
+      </div>
+
+      <div class="about-section">
+        <div class="about-section-title">Contact & Support</div>
+        <ul class="contact-list">
+          <li>Email: <a href="mailto:dev.m.helal@gmail.com">dev.m.helal@gmail.com</a></li>
+          <li>Website: <a href="https://www.decodemh.com" target="_blank" rel="noopener noreferrer">https://www.decodemh.com</a></li>
+          <li>GitHub: <a href="https://github.com/MHU-Helal/Browser-Extentions" target="_blank" rel="noopener noreferrer">github.com/MHU-Helal/Browser-Extentions</a></li>
+        </ul>
+      </div>
+
+      <div class="about-section">
+        <div class="about-section-title">Privacy</div>
+        <div>All timer settings and reload counts stay locally in your browser storage. No personal data or browsing history is collected or transmitted externally.</div>
+      </div>
+    </div>
+  </div>
 
   <script src="popup.js"></script>
 </body>
