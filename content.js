@@ -3,6 +3,7 @@
   window.__LEAD_EXPORTER_LOADED__ = true;
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  let stopFlag = false;
 
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg.action === "PING") {
@@ -10,66 +11,166 @@
       return false;
     }
 
-    if (msg.action === "SCRAPE") {
-      scrapeListings(msg.limit || 20)
-        .then((data) => sendResponse({ ok: true, data }))
-        .catch((err) =>
-          sendResponse({ ok: false, error: err?.message || "Scrape failed", data: [] })
-        );
-      return true;
+    if (msg.action === "STOP_SCRAPE") {
+      stopFlag = true;
+      sendResponse({ ok: true });
+      return false;
+    }
+
+    if (msg.action === "START_SCRAPE_STREAM") {
+      stopFlag = false;
+      runStreamScrape(msg.limit || 200, String(msg.jobId || ""));
+      sendResponse({ ok: true });
+      return false;
     }
   });
 
-  async function scrapeListings(limit) {
+  function isSponsoredCard(linkEl) {
+    const card =
+      linkEl.closest('div[jsaction*="mouseover"]') ||
+      linkEl.closest('div[role="article"]') ||
+      linkEl.parentElement?.parentElement?.parentElement;
+    if (!card) return false;
+
+    const text = (card.innerText || "").toLowerCase();
+    const aria = (card.getAttribute("aria-label") || "").toLowerCase();
+
+    if (/\bsponsored\b|\bad\b\s*·|\bpromoted\b/.test(text)) return true;
+    if (/\bsponsored\b|\bad\b/.test(aria)) return true;
+    if (card.querySelector('[data-ad], [aria-label*="Sponsored" i], [aria-label*="Ad" i]')) {
+      return true;
+    }
+    return false;
+  }
+
+  function emit(action, payload) {
+    try {
+      chrome.runtime.sendMessage({ action, ...payload }, () => {
+        void chrome.runtime.lastError;
+      });
+    } catch {}
+  }
+
+  async function saveBuffer(jobId, patch) {
+    if (!jobId) return;
+    const key = `streamBuffer_${jobId}`;
+    try {
+      const current = (await chrome.storage.local.get(key))[key] || { items: [] };
+      const next = {
+        ...current,
+        ...patch,
+        items: patch.appendItems
+          ? [...(current.items || []), ...patch.appendItems]
+          : current.items || [],
+        updatedAt: Date.now()
+      };
+      delete next.appendItems;
+      await chrome.storage.local.set({ [key]: next });
+    } catch {}
+  }
+
+  async function runStreamScrape(limit, jobId) {
     const feed = document.querySelector('div[role="feed"]');
-    if (!feed) return [];
+    if (!feed) {
+      await saveBuffer(jobId, { status: "error", error: "Results feed not found on Google Maps." });
+      emit("SCRAPE_ERROR", { jobId, error: "Results feed not found on Google Maps." });
+      return;
+    }
+
+    await saveBuffer(jobId, { status: "scrolling", loaded: 0, target: limit, items: [] });
 
     let links = [];
-    let attempts = 0;
-    while (links.length < limit && attempts < 12) {
-      feed.scrollBy(0, 1400);
-      await sleep(1200);
+    let stagnantRounds = 0;
+    let scrollAttempts = 0;
+    const maxScrollAttempts = Math.max(20, Math.ceil(limit / 4));
+
+    while (links.length < limit && scrollAttempts < maxScrollAttempts && !stopFlag) {
+      const prevCount = links.length;
+      feed.scrollTop = feed.scrollHeight;
+      feed.scrollBy(0, 1800);
+      await sleep(1000);
+
       links = Array.from(document.querySelectorAll('a[href*="/maps/place/"]'));
-      attempts++;
+      const loaded = Math.min(links.length, limit);
+      await saveBuffer(jobId, { status: "scrolling", loaded, target: limit });
+      emit("SCRAPE_HEARTBEAT", { jobId, phase: "scrolling", loaded, target: limit });
+
+      if (links.length === prevCount) {
+        stagnantRounds++;
+        if (stagnantRounds >= 4) break;
+      } else {
+        stagnantRounds = 0;
+      }
+      scrollAttempts++;
     }
 
     const targets = links.slice(0, limit);
-    const results = [];
-    const seenNames = new Set();
-
-    for (const link of targets) {
-      link.scrollIntoView({ behavior: "smooth", block: "center" });
-      link.click();
-      await sleep(1800);
-
-      const name =
-        document.querySelector("h1.DUwDvf")?.innerText.trim() ||
-        link.getAttribute("aria-label") ||
-        "";
-
-      if (!name || seenNames.has(name)) continue;
-      seenNames.add(name);
-
-      const category =
-        document.querySelector('button[jsaction*="category"]')?.innerText.trim() ||
-        "N/A";
-
-      const ratingEl = document.querySelector('div.F7nice span[aria-hidden="true"]');
-      const rating = ratingEl ? ratingEl.innerText.trim() : "N/A";
-
-      const websiteEl = document.querySelector('a[data-item-id="authority"]');
-      const website = websiteEl ? websiteEl.href : "N/A";
-
-      const phoneBtn = document.querySelector('button[data-item-id^="phone:"]');
-      let phone = "N/A";
-      if (phoneBtn) {
-        const aria = phoneBtn.getAttribute("aria-label") || "";
-        phone = aria.replace(/^Phone:\s*/i, "").trim() || phoneBtn.innerText.trim();
-      }
-
-      results.push({ name, category, website, phone, rating });
+    if (targets.length === 0) {
+      await saveBuffer(jobId, { status: "complete", stopped: true, items: [] });
+      emit("SCRAPE_COMPLETE", { jobId, stopped: true });
+      return;
     }
 
-    return results;
+    const seen = new Set();
+    let batch = [];
+
+    for (let i = 0; i < targets.length; i++) {
+      if (stopFlag) break;
+
+      try {
+        const link = targets[i];
+        const hrefSnapshot = link.href || "";
+        const sponsored = isSponsoredCard(link);
+
+        link.scrollIntoView({ behavior: "instant", block: "center" });
+        link.click();
+        await sleep(850);
+
+        const name =
+          document.querySelector("h1.DUwDvf")?.innerText.trim() ||
+          link.getAttribute("aria-label") ||
+          "";
+
+        const dedupeKey = `${name.toLowerCase()}|${hrefSnapshot.split("?")[0]}`;
+        if (name && !seen.has(dedupeKey)) {
+          seen.add(dedupeKey);
+
+          const category =
+            document.querySelector('button[jsaction*="category"]')?.innerText.trim() || "N/A";
+          const ratingEl = document.querySelector('div.F7nice span[aria-hidden="true"]');
+          const rating = ratingEl ? ratingEl.innerText.trim() : "N/A";
+          const websiteEl = document.querySelector('a[data-item-id="authority"]');
+          const website = websiteEl ? websiteEl.href : "N/A";
+          const phoneBtn = document.querySelector('button[data-item-id^="phone:"]');
+          let phone = "N/A";
+          if (phoneBtn) {
+            const aria = phoneBtn.getAttribute("aria-label") || "";
+            phone = aria.replace(/^Phone:\s*/i, "").trim() || phoneBtn.innerText.trim();
+          }
+          const mapsUrl = /\/maps\/place\//.test(location.href)
+            ? location.href
+            : hrefSnapshot || "N/A";
+
+          batch.push({ name, category, website, phone, rating, mapsUrl, sponsored });
+        }
+
+        if (i % 3 === 0) {
+          emit("SCRAPE_HEARTBEAT", { jobId, phase: "parsing", loaded: i + 1, target: targets.length });
+        }
+
+        if (batch.length >= 5 || i === targets.length - 1) {
+          if (batch.length > 0) {
+            await saveBuffer(jobId, { status: "streaming", appendItems: batch });
+            emit("SCRAPE_BATCH", { jobId, items: batch, index: i + 1, total: targets.length });
+            batch = [];
+          }
+        }
+      } catch {
+        // Skip single broken card and continue
+      }
+    }
+
+    await saveBuffer(jobId, { status: "complete", stopped: stopFlag });
+    emit("SCRAPE_COMPLETE", { jobId, stopped: stopFlag });
   }
 })();

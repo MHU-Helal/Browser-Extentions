@@ -64,6 +64,26 @@ function setStatus(msg) {
   document.getElementById("status").textContent = msg;
 }
 
+function renderLiveState(state) {
+  if (!state || !state.message) return;
+  const counts =
+    typeof state.total === "number"
+      ? ` [${state.completed || 0}/${state.total} | Emails: ${state.emails || 0} | WA: ${state.whatsapp || 0}]`
+      : "";
+  setStatus(`${state.message}${counts}`);
+}
+
+// Show live scrape progress when reopening the popup
+chrome.storage.local.get("liveScrapeState", ({ liveScrapeState }) => {
+  renderLiveState(liveScrapeState);
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.liveScrapeState) {
+    renderLiveState(changes.liveScrapeState.newValue);
+  }
+});
+
 document.getElementById("searchBtn").addEventListener("click", () => {
   const niche = document.getElementById("niche").value.trim();
   const { country, city } = getSelectedLocation();
@@ -74,13 +94,18 @@ document.getElementById("searchBtn").addEventListener("click", () => {
   }
 
   const locationStr = [city, country].filter(Boolean).join(", ");
-  const query = encodeURIComponent(`${niche} in ${locationStr}`);
-  const url = `https://www.google.com/maps/search/${query}`;
+  const searchTerm = `${niche} in ${locationStr}`;
+  const url = `https://www.google.com/maps/search/${encodeURIComponent(searchTerm)}`;
   chrome.tabs.create({ url });
-  setStatus(`Opened Maps for "${niche} in ${locationStr}". Wait for results, then click Scrape.`);
+  setStatus(`Opened Maps for "${searchTerm}". Wait for results, then click Scrape.`);
 });
 
 document.getElementById("exportBtn").addEventListener("click", async () => {
+  const niche = document.getElementById("niche").value.trim();
+  const { country, city } = getSelectedLocation();
+  const locationStr = [city, country].filter(Boolean).join(", ");
+  const searchTerm = niche && locationStr ? `${niche} in ${locationStr}` : niche || locationStr || "google_maps_search";
+
   const limit = parseInt(document.getElementById("limit").value, 10) || 20;
   const collectEmails = document.getElementById("collectEmails").checked;
   const checkWhatsapp = document.getElementById("checkWhatsapp").checked;
@@ -91,13 +116,22 @@ document.getElementById("exportBtn").addEventListener("click", async () => {
     return;
   }
 
+  const scrapeJob = {
+    tabId: tab.id,
+    searchTerm,
+    limit,
+    collectEmails,
+    checkWhatsapp,
+    startedAt: Date.now()
+  };
+
   await chrome.storage.local.set({
-    scrapeJob: {
-      tabId: tab.id,
-      limit,
-      collectEmails,
-      checkWhatsapp,
-      startedAt: Date.now()
+    scrapeJob,
+    liveScrapeState: {
+      running: true,
+      searchTerm,
+      message: "Starting dashboard scraper...",
+      updatedAt: Date.now()
     }
   });
 
