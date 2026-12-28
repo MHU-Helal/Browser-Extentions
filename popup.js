@@ -1,63 +1,105 @@
-document.getElementById("searchBtn").addEventListener("click", () => {
-  const niche = document.getElementById("niche").value.trim();
-  const city = document.getElementById("city").value.trim();
-  if (!niche || !city) {
-    setStatus("Please enter both a niche and a city.");
-    return;
-  }
+const LOCATIONS = {
+  "Bangladesh": ["Dhaka", "Chattogram", "Sylhet", "Rajshahi", "Khulna", "Gazipur", "Narayanganj"],
+  "United States": ["New York", "Los Angeles", "Chicago", "Houston", "Austin", "Miami", "San Francisco"],
+  "United Arab Emirates": ["Dubai", "Abu Dhabi", "Sharjah", "Ajman"],
+  "United Kingdom": ["London", "Manchester", "Birmingham", "Leeds", "Glasgow"],
+  "Canada": ["Toronto", "Vancouver", "Montreal", "Calgary", "Ottawa"],
+  "Australia": ["Sydney", "Melbourne", "Brisbane", "Perth", "Adelaide"],
+  "India": ["Mumbai", "Delhi", "Bengaluru", "Hyderabad", "Chennai", "Kolkata"],
+  "Singapore": ["Singapore"],
+  "Germany": ["Berlin", "Munich", "Frankfurt", "Hamburg"],
+  "Saudi Arabia": ["Riyadh", "Jeddah", "Dammam", "Mecca"]
+};
 
-  const query = encodeURIComponent(`${niche} in ${city}`);
-  const url = `https://www.google.com/maps/search/${query}`;
-  chrome.tabs.create({ url });
-  setStatus("Maps opened. Wait for results to load, then click Export.");
+const countrySelect = document.getElementById("countrySelect");
+const countryManual = document.getElementById("countryManual");
+const citySelect = document.getElementById("citySelect");
+const cityManual = document.getElementById("cityManual");
+
+Object.keys(LOCATIONS).forEach((country) => {
+  const opt = document.createElement("option");
+  opt.value = country;
+  opt.textContent = country;
+  countrySelect.appendChild(opt);
 });
 
-document.getElementById("exportBtn").addEventListener("click", async () => {
-  const limit = parseInt(document.getElementById("limit").value, 10) || 20;
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+countrySelect.addEventListener("change", () => {
+  const val = countrySelect.value;
+  countryManual.style.display = val === "__manual__" ? "block" : "none";
 
-  if (!tab.url || !tab.url.includes("google.com/maps")) {
-    setStatus("Please run this on a Google Maps search results tab.");
-    return;
+  citySelect.innerHTML = '<option value="">-- Select City --</option>';
+  if (val && LOCATIONS[val]) {
+    LOCATIONS[val].forEach((city) => {
+      const opt = document.createElement("option");
+      opt.value = city;
+      opt.textContent = city;
+      citySelect.appendChild(opt);
+    });
   }
+  const manualOpt = document.createElement("option");
+  manualOpt.value = "__manual__";
+  manualOpt.textContent = "Manual Input...";
+  citySelect.appendChild(manualOpt);
 
-  setStatus(`Scanning up to ${limit} listings... Keep this tab open.`);
-
-  chrome.tabs.sendMessage(tab.id, { action: "SCRAPE", limit }, (response) => {
-    if (chrome.runtime.lastError) {
-      setStatus("Refresh the Google Maps page and try again.");
-      return;
-    }
-    if (!response || !response.data || response.data.length === 0) {
-      setStatus("No listings found. Make sure search results are visible.");
-      return;
-    }
-
-    downloadCSV(response.data);
-    setStatus(`Done! Exported ${response.data.length} businesses.`);
-  });
+  cityManual.style.display = "none";
 });
+
+citySelect.addEventListener("change", () => {
+  cityManual.style.display = citySelect.value === "__manual__" ? "block" : "none";
+});
+
+function getSelectedLocation() {
+  const country =
+    countrySelect.value === "__manual__"
+      ? countryManual.value.trim()
+      : countrySelect.value;
+  const city =
+    citySelect.value === "__manual__"
+      ? cityManual.value.trim()
+      : citySelect.value;
+  return { country, city };
+}
 
 function setStatus(msg) {
   document.getElementById("status").textContent = msg;
 }
 
-function downloadCSV(rows) {
-  const headers = ["Name", "Category", "Website", "Phone", "Rating"];
-  const escapeCSV = (val) => `"${String(val || "").replace(/"/g, '""')}"`;
+document.getElementById("searchBtn").addEventListener("click", () => {
+  const niche = document.getElementById("niche").value.trim();
+  const { country, city } = getSelectedLocation();
 
-  const csvContent = [
-    headers.join(","),
-    ...rows.map((r) =>
-      [r.name, r.category, r.website, r.phone, r.rating].map(escapeCSV).join(",")
-    )
-  ].join("\n");
+  if (!niche || (!city && !country)) {
+    setStatus("Please enter a niche and select or type a city/country.");
+    return;
+  }
 
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "google_maps_leads.csv";
-  a.click();
-  URL.revokeObjectURL(url);
-}
+  const locationStr = [city, country].filter(Boolean).join(", ");
+  const query = encodeURIComponent(`${niche} in ${locationStr}`);
+  const url = `https://www.google.com/maps/search/${query}`;
+  chrome.tabs.create({ url });
+  setStatus(`Opened Maps for "${niche} in ${locationStr}". Wait for results, then click Scrape.`);
+});
+
+document.getElementById("exportBtn").addEventListener("click", async () => {
+  const limit = parseInt(document.getElementById("limit").value, 10) || 20;
+  const collectEmails = document.getElementById("collectEmails").checked;
+  const checkWhatsapp = document.getElementById("checkWhatsapp").checked;
+
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab || !tab.url || !/google\.[^/]+\/maps/.test(tab.url)) {
+    setStatus("Please run this on a Google Maps search results tab.");
+    return;
+  }
+
+  await chrome.storage.local.set({
+    scrapeJob: {
+      tabId: tab.id,
+      limit,
+      collectEmails,
+      checkWhatsapp,
+      startedAt: Date.now()
+    }
+  });
+
+  chrome.tabs.create({ url: chrome.runtime.getURL("dashboard.html") });
+});

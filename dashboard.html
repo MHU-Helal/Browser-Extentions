@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Lead Exporter Dashboard</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 0; padding: 24px; background: #f4f6f9; color: #202124;
+    }
+    .header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; flex-wrap: wrap; gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img { width: 32px; height: 32px; border-radius: 6px; }
+    .brand h1 { margin: 0; font-size: 20px; color: #1a73e8; }
+    .actions { display: flex; gap: 8px; }
+    button {
+      padding: 8px 14px; border: none; border-radius: 6px;
+      font-weight: 600; cursor: pointer; font-size: 13px;
+    }
+    #stopBtn { background: #d93025; color: white; }
+    #exportBtn { background: #0f9d58; color: white; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px; margin-bottom: 18px;
+    }
+    .card {
+      background: white; padding: 14px 16px; border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    .card .label { font-size: 12px; color: #5f6368; }
+    .card .value { font-size: 24px; font-weight: 700; margin-top: 4px; color: #1a73e8; }
+
+    .progress-wrap {
+      background: white; padding: 14px 16px; border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 18px;
+    }
+    .status-text { font-size: 13px; margin-bottom: 8px; color: #3c4043; word-break: break-word; }
+    .bar-bg { width: 100%; height: 10px; background: #e8eaed; border-radius: 99px; overflow: hidden; }
+    .bar-fill { width: 0%; height: 100%; background: #1a73e8; transition: width 0.25s ease; }
+
+    .toolbar { margin-bottom: 10px; }
+    #filterInput {
+      width: 280px; max-width: 100%; padding: 8px 12px;
+      border: 1px solid #dadce0; border-radius: 6px; font-size: 13px;
+    }
+
+    .table-wrap {
+      background: white; border-radius: 8px; overflow-x: auto;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 820px; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e8eaed; }
+    th { background: #f8f9fa; font-weight: 600; color: #3c4043; position: sticky; top: 0; }
+    tr:hover { background: #f8f9fa; }
+    a { color: #1a73e8; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600;
+    }
+    .badge-yes { background: #e6f4ea; color: #137333; }
+    .badge-no { background: #f1f3f4; color: #5f6368; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <img src="icons/icon48.png" alt="Logo" />
+      <h1>Local Lead Exporter Dashboard</h1>
+    </div>
+    <div class="actions">
+      <button id="stopBtn">Stop</button>
+      <button id="exportBtn" disabled>Export CSV</button>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="card">
+      <div class="label">Total Found</div>
+      <div class="value" id="statTotal">0</div>
+    </div>
+    <div class="card">
+      <div class="label">With Emails</div>
+      <div class="value" id="statEmails">0</div>
+    </div>
+    <div class="card">
+      <div class="label">WhatsApp Detected</div>
+      <div class="value" id="statWhatsapp">0</div>
+    </div>
+    <div class="card">
+      <div class="label">Avg. Rating</div>
+      <div class="value" id="statRating">—</div>
+    </div>
+  </div>
+
+  <div class="progress-wrap">
+    <div class="status-text" id="statusText">Initializing scraper...</div>
+    <div class="bar-bg"><div class="bar-fill" id="progressBar"></div></div>
+  </div>
+
+  <div class="toolbar">
+    <input type="text" id="filterInput" placeholder="Filter by name, category, email, or phone..." />
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Business Name</th>
+          <th>Category</th>
+          <th>Rating</th>
+          <th>Phone</th>
+          <th>Website</th>
+          <th>Email</th>
+          <th>WhatsApp</th>
+        </tr>
+      </thead>
+      <tbody id="resultsBody"></tbody>
+    </table>
+  </div>
+
+  <script src="dashboard.js"></script>
+</body>
+</html>

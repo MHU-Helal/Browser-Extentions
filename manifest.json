@@ -1,16 +1,40 @@
 {
   "manifest_version": 3,
-  "name": "Local Lead Exporter",
-  "version": "1.0",
-  "description": "Search Google Maps by niche and city and export business leads to CSV.",
-  "permissions": ["activeTab", "tabs", "scripting"],
-  "host_permissions": ["https://www.google.com/maps/*"],
+  "name": "Local Lead Exporter Pro",
+  "version": "1.0.1",
+  "description": "Search Google Maps by niche and city, view live results in a dashboard, and export leads with emails & WhatsApp checks.",
+  "permissions": ["activeTab", "tabs", "scripting", "storage"],
+  "host_permissions": [
+    "https://www.google.com/maps/*",
+    "https://www.google.com.bd/maps/*",
+    "https://www.google.co.uk/maps/*",
+    "https://www.google.ae/maps/*",
+    "<all_urls>"
+  ],
+  "icons": {
+    "16": "icons/icon.svg",
+    "48": "icons/icon.svg",
+    "128": "icons/icon.svg"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
   "action": {
-    "default_popup": "popup.html"
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon.svg",
+      "48": "icons/icon.svg",
+      "128": "icons/icon.svg"
+    }
   },
   "content_scripts": [
     {
-      "matches": ["https://www.google.com/maps/*"],
+      "matches": [
+        "https://www.google.com/maps/*",
+        "https://www.google.com.bd/maps/*",
+        "https://www.google.co.uk/maps/*",
+        "https://www.google.ae/maps/*"
+      ],
       "js": ["content.js"],
       "run_at": "document_idle"
     }

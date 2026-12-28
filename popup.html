@@ -3,10 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <style>
-    body { width: 280px; font-family: system-ui, sans-serif; padding: 12px; margin: 0; }
+    body { width: 300px; font-family: system-ui, sans-serif; padding: 12px; margin: 0; }
     h3 { margin: 0 0 10px; font-size: 16px; color: #1a73e8; }
     label { display: block; font-size: 12px; font-weight: 600; margin-top: 8px; }
-    input { width: 100%; box-sizing: border-box; padding: 6px; margin-top: 4px; border: 1px solid #ccc; border-radius: 4px; }
+    input[type="text"], input[type="number"], select {
+      width: 100%; box-sizing: border-box; padding: 6px; margin-top: 4px;
+      border: 1px solid #ccc; border-radius: 4px; font-size: 13px;
+    }
+    .manual-input { margin-top: 4px; display: none; }
+    .options { margin-top: 10px; padding: 8px; background: #f8f9fa; border-radius: 4px; border: 1px solid #e0e0e0; }
+    .checkbox-label { display: flex; align-items: center; gap: 6px; font-weight: 400; margin-top: 4px; cursor: pointer; }
     button { width: 100%; margin-top: 10px; padding: 8px; border: none; border-radius: 4px; font-weight: 600; cursor: pointer; }
     #searchBtn { background: #1a73e8; color: white; }
     #exportBtn { background: #0f9d58; color: white; }
@@ -14,20 +20,43 @@
   </style>
 </head>
 <body>
-  <h3>Lead Exporter</h3>
-  <label>Niche</label>
-  <input id="niche" type="text" placeholder="e.g., dental clinics" />
+  <h3>Lead Exporter Pro</h3>
 
-  <label>City / Location</label>
-  <input id="city" type="text" placeholder="e.g., Austin" />
+  <label>Niche</label>
+  <input id="niche" type="text" placeholder="e.g., dental clinics, logistics companies" />
+
+  <label>Country</label>
+  <select id="countrySelect">
+    <option value="">-- Select Country --</option>
+    <option value="__manual__">Manual Input...</option>
+  </select>
+  <input id="countryManual" class="manual-input" type="text" placeholder="Type country name..." />
+
+  <label>City</label>
+  <select id="citySelect">
+    <option value="">-- Select City --</option>
+    <option value="__manual__">Manual Input...</option>
+  </select>
+  <input id="cityManual" class="manual-input" type="text" placeholder="Type city name..." />
 
   <label>Max Listings to Scan</label>
-  <input id="limit" type="number" value="100" min="1" max="1000" />
+  <input id="limit" type="number" value="20" min="1" max="100" />
+
+  <div class="options">
+    <label class="checkbox-label">
+      <input type="checkbox" id="collectEmails" checked />
+      Collect emails from websites (@ scan)
+    </label>
+    <label class="checkbox-label">
+      <input type="checkbox" id="checkWhatsapp" checked />
+      Check WhatsApp availability
+    </label>
+  </div>
 
   <button id="searchBtn">1. Open Search on Maps</button>
-  <button id="exportBtn">2. Scrape &amp; Export CSV</button>
+  <button id="exportBtn">2. Scrape in Dashboard</button>
 
-  <div id="status">Enter a niche and city to start.</div>
+  <div id="status">Enter a niche and location to start.</div>
   <script src="popup.js"></script>
 </body>
 </html>
