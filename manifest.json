@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Local Lead Exporter",
+  "version": "1.0",
+  "description": "Search Google Maps by niche and city and export business leads to CSV.",
+  "permissions": ["activeTab", "tabs", "scripting"],
+  "host_permissions": ["https://www.google.com/maps/*"],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.google.com/maps/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

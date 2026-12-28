@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { width: 280px; font-family: system-ui, sans-serif; padding: 12px; margin: 0; }
+    h3 { margin: 0 0 10px; font-size: 16px; color: #1a73e8; }
+    label { display: block; font-size: 12px; font-weight: 600; margin-top: 8px; }
+    input { width: 100%; box-sizing: border-box; padding: 6px; margin-top: 4px; border: 1px solid #ccc; border-radius: 4px; }
+    button { width: 100%; margin-top: 10px; padding: 8px; border: none; border-radius: 4px; font-weight: 600; cursor: pointer; }
+    #searchBtn { background: #1a73e8; color: white; }
+    #exportBtn { background: #0f9d58; color: white; }
+    #status { font-size: 12px; color: #555; margin-top: 10px; line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <h3>Lead Exporter</h3>
+  <label>Niche</label>
+  <input id="niche" type="text" placeholder="e.g., dental clinics" />
+
+  <label>City / Location</label>
+  <input id="city" type="text" placeholder="e.g., Austin" />
+
+  <label>Max Listings to Scan</label>
+  <input id="limit" type="number" value="100" min="1" max="1000" />
+
+  <button id="searchBtn">1. Open Search on Maps</button>
+  <button id="exportBtn">2. Scrape &amp; Export CSV</button>
+
+  <div id="status">Enter a niche and city to start.</div>
+  <script src="popup.js"></script>
+</body>
+</html>
