@@ -6,7 +6,7 @@
     body { width: 300px; font-family: system-ui, sans-serif; padding: 12px; margin: 0; }
     h3 { margin: 0 0 10px; font-size: 16px; color: #1a73e8; }
     label { display: block; font-size: 12px; font-weight: 600; margin-top: 8px; }
-    input[type="text"], input[type="number"], select {
+    input[type="text"], input[type="number"], input[type="password"], select {
       width: 100%; box-sizing: border-box; padding: 6px; margin-top: 4px;
       border: 1px solid #ccc; border-radius: 4px; font-size: 13px;
     }
@@ -14,33 +14,92 @@
     .options { margin-top: 10px; padding: 8px; background: #f8f9fa; border-radius: 4px; border: 1px solid #e0e0e0; }
     .checkbox-label { display: flex; align-items: center; gap: 6px; font-weight: 400; margin-top: 4px; cursor: pointer; }
     button { width: 100%; margin-top: 10px; padding: 8px; border: none; border-radius: 4px; font-weight: 600; cursor: pointer; }
-    #searchBtn { background: #1a73e8; color: white; }
-    #exportBtn { background: #0f9d58; color: white; }
+    #startBtn { background: #1a73e8; color: white; }
     #status { font-size: 12px; color: #555; margin-top: 10px; line-height: 1.4; }
+    .hint { font-size: 11px; color: #666; margin-top: 3px; }
   </style>
 </head>
 <body>
-  <h3>Lead Exporter Pro</h3>
+  <h3>LeadMarket</h3>
 
   <label>Niche</label>
   <input id="niche" type="text" placeholder="e.g., dental clinics, logistics companies" />
 
-  <label>Country</label>
+  <label for="countrySelect">Country</label>
   <select id="countrySelect">
     <option value="">-- Select Country --</option>
+    <option>Australia</option>
+    <option>Bangladesh</option>
+    <option>Canada</option>
+    <option>Germany</option>
+    <option>India</option>
+    <option>Saudi Arabia</option>
+    <option>Singapore</option>
+    <option>United Arab Emirates</option>
+    <option>United Kingdom</option>
+    <option>United States</option>
     <option value="__manual__">Manual Input...</option>
   </select>
   <input id="countryManual" class="manual-input" type="text" placeholder="Type country name..." />
 
-  <label>City</label>
-  <select id="citySelect">
-    <option value="">-- Select City --</option>
-    <option value="__manual__">Manual Input...</option>
-  </select>
-  <input id="cityManual" class="manual-input" type="text" placeholder="Type city name..." />
+  <label for="state">State / Province</label>
+  <input id="state" type="text" list="usStates" placeholder="e.g., California (optional)" />
+  <datalist id="usStates">
+    <option value="Alabama"></option>
+    <option value="Alaska"></option>
+    <option value="Arizona"></option>
+    <option value="Arkansas"></option>
+    <option value="California"></option>
+    <option value="Colorado"></option>
+    <option value="Connecticut"></option>
+    <option value="Delaware"></option>
+    <option value="Florida"></option>
+    <option value="Georgia"></option>
+    <option value="Hawaii"></option>
+    <option value="Idaho"></option>
+    <option value="Illinois"></option>
+    <option value="Indiana"></option>
+    <option value="Iowa"></option>
+    <option value="Kansas"></option>
+    <option value="Kentucky"></option>
+    <option value="Louisiana"></option>
+    <option value="Maine"></option>
+    <option value="Maryland"></option>
+    <option value="Massachusetts"></option>
+    <option value="Michigan"></option>
+    <option value="Minnesota"></option>
+    <option value="Mississippi"></option>
+    <option value="Missouri"></option>
+    <option value="Montana"></option>
+    <option value="Nebraska"></option>
+    <option value="Nevada"></option>
+    <option value="New Hampshire"></option>
+    <option value="New Jersey"></option>
+    <option value="New Mexico"></option>
+    <option value="New York"></option>
+    <option value="North Carolina"></option>
+    <option value="North Dakota"></option>
+    <option value="Ohio"></option>
+    <option value="Oklahoma"></option>
+    <option value="Oregon"></option>
+    <option value="Pennsylvania"></option>
+    <option value="Rhode Island"></option>
+    <option value="South Carolina"></option>
+    <option value="South Dakota"></option>
+    <option value="Tennessee"></option>
+    <option value="Texas"></option>
+    <option value="Utah"></option>
+    <option value="Vermont"></option>
+    <option value="Virginia"></option>
+    <option value="Washington"></option>
+    <option value="West Virginia"></option>
+    <option value="Wisconsin"></option>
+    <option value="Wyoming"></option>
+  </datalist>
 
-  <label>Max Listings to Scan</label>
-  <input id="limit" type="number" value="20" min="1" max="100" />
+  <label for="limit">Minimum leads to collect (optional)</label>
+  <input id="limit" type="number" min="1" max="1000" placeholder="Leave blank to scan to the bottom" />
+  <div class="hint">If set, collection stops when this many listings are collected or Maps runs out.</div>
 
   <div class="options">
     <label class="checkbox-label">
@@ -53,9 +112,11 @@
     </label>
   </div>
 
-  <button id="searchBtn">1. Open Search on Maps</button>
-  <button id="exportBtn">2. Scrape in Dashboard</button>
+  <label for="relayToken">Local relay token</label>
+  <input id="relayToken" type="password" autocomplete="off" placeholder="Set in smtp-relay/.env" />
+  <div class="hint">Collected leads are saved to smtp-relay/data/leads.csv.</div>
 
+  <button id="startBtn">Search Maps &amp; Collect Leads</button>
   <div id="status">Enter a niche and location to start.</div>
   <script src="popup.js"></script>
 </body>

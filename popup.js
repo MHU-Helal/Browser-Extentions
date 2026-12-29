@@ -1,63 +1,18 @@
-const LOCATIONS = {
-  "Bangladesh": ["Dhaka", "Chattogram", "Sylhet", "Rajshahi", "Khulna", "Gazipur", "Narayanganj"],
-  "United States": ["New York", "Los Angeles", "Chicago", "Houston", "Austin", "Miami", "San Francisco"],
-  "United Arab Emirates": ["Dubai", "Abu Dhabi", "Sharjah", "Ajman"],
-  "United Kingdom": ["London", "Manchester", "Birmingham", "Leeds", "Glasgow"],
-  "Canada": ["Toronto", "Vancouver", "Montreal", "Calgary", "Ottawa"],
-  "Australia": ["Sydney", "Melbourne", "Brisbane", "Perth", "Adelaide"],
-  "India": ["Mumbai", "Delhi", "Bengaluru", "Hyderabad", "Chennai", "Kolkata"],
-  "Singapore": ["Singapore"],
-  "Germany": ["Berlin", "Munich", "Frankfurt", "Hamburg"],
-  "Saudi Arabia": ["Riyadh", "Jeddah", "Dammam", "Mecca"]
-};
-
 const countrySelect = document.getElementById("countrySelect");
 const countryManual = document.getElementById("countryManual");
-const citySelect = document.getElementById("citySelect");
-const cityManual = document.getElementById("cityManual");
-
-Object.keys(LOCATIONS).forEach((country) => {
-  const opt = document.createElement("option");
-  opt.value = country;
-  opt.textContent = country;
-  countrySelect.appendChild(opt);
-});
+const stateInput = document.getElementById("state");
+const relayTokenInput = document.getElementById("relayToken");
+const RELAY_URL = "http://127.0.0.1:3847";
 
 countrySelect.addEventListener("change", () => {
-  const val = countrySelect.value;
-  countryManual.style.display = val === "__manual__" ? "block" : "none";
-
-  citySelect.innerHTML = '<option value="">-- Select City --</option>';
-  if (val && LOCATIONS[val]) {
-    LOCATIONS[val].forEach((city) => {
-      const opt = document.createElement("option");
-      opt.value = city;
-      opt.textContent = city;
-      citySelect.appendChild(opt);
-    });
-  }
-  const manualOpt = document.createElement("option");
-  manualOpt.value = "__manual__";
-  manualOpt.textContent = "Manual Input...";
-  citySelect.appendChild(manualOpt);
-
-  cityManual.style.display = "none";
-});
-
-citySelect.addEventListener("change", () => {
-  cityManual.style.display = citySelect.value === "__manual__" ? "block" : "none";
+  countryManual.style.display = countrySelect.value === "__manual__" ? "block" : "none";
 });
 
 function getSelectedLocation() {
-  const country =
-    countrySelect.value === "__manual__"
-      ? countryManual.value.trim()
-      : countrySelect.value;
-  const city =
-    citySelect.value === "__manual__"
-      ? cityManual.value.trim()
-      : citySelect.value;
-  return { country, city };
+  const country = countrySelect.value === "__manual__"
+    ? countryManual.value.trim()
+    : countrySelect.value;
+  return { country, state: stateInput.value.trim() };
 }
 
 function setStatus(msg) {
@@ -73,9 +28,9 @@ function renderLiveState(state) {
   setStatus(`${state.message}${counts}`);
 }
 
-// Show live scrape progress when reopening the popup
-chrome.storage.local.get("liveScrapeState", ({ liveScrapeState }) => {
+chrome.storage.local.get(["liveScrapeState", "relayToken"], ({ liveScrapeState, relayToken }) => {
   renderLiveState(liveScrapeState);
+  relayTokenInput.value = relayToken || "";
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -84,56 +39,105 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
 });
 
-document.getElementById("searchBtn").addEventListener("click", () => {
+document.getElementById("startBtn").addEventListener("click", async () => {
   const niche = document.getElementById("niche").value.trim();
-  const { country, city } = getSelectedLocation();
+  const { country, state } = getSelectedLocation();
+  const targetText = document.getElementById("limit").value.trim();
+  const token = relayTokenInput.value.trim();
 
-  if (!niche || (!city && !country)) {
-    setStatus("Please enter a niche and select or type a city/country.");
+  if (!niche || !country) {
+    setStatus("Please enter a niche and select or type a country.");
     return;
   }
 
-  const locationStr = [city, country].filter(Boolean).join(", ");
+  const targetCount = targetText ? Number(targetText) : null;
+  if (targetText && (!Number.isInteger(targetCount) || targetCount < 1 || targetCount > 1000)) {
+    setStatus("Minimum leads must be a whole number from 1 to 1,000, or left blank.");
+    return;
+  }
+  if (token.length < 32) {
+    setStatus("Enter the relay token configured in smtp-relay/.env (at least 32 characters).");
+    return;
+  }
+
+  const locationStr = [state, country].filter(Boolean).join(", ");
   const searchTerm = `${niche} in ${locationStr}`;
   const url = `https://www.google.com/maps/search/${encodeURIComponent(searchTerm)}`;
-  chrome.tabs.create({ url });
-  setStatus(`Opened Maps for "${searchTerm}". Wait for results, then click Scrape.`);
-});
-
-document.getElementById("exportBtn").addEventListener("click", async () => {
-  const niche = document.getElementById("niche").value.trim();
-  const { country, city } = getSelectedLocation();
-  const locationStr = [city, country].filter(Boolean).join(", ");
-  const searchTerm = niche && locationStr ? `${niche} in ${locationStr}` : niche || locationStr || "google_maps_search";
-
-  const limit = parseInt(document.getElementById("limit").value, 10) || 20;
   const collectEmails = document.getElementById("collectEmails").checked;
   const checkWhatsapp = document.getElementById("checkWhatsapp").checked;
 
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab || !tab.url || !/google\.[^/]+\/maps/.test(tab.url)) {
-    setStatus("Please run this on a Google Maps search results tab.");
-    return;
-  }
-
-  const scrapeJob = {
-    tabId: tab.id,
-    searchTerm,
-    limit,
-    collectEmails,
-    checkWhatsapp,
-    startedAt: Date.now()
-  };
-
-  await chrome.storage.local.set({
-    scrapeJob,
-    liveScrapeState: {
-      running: true,
-      searchTerm,
-      message: "Starting dashboard scraper...",
-      updatedAt: Date.now()
+  try {
+    if (collectEmails || checkWhatsapp) {
+      const origins = ["http://*/*", "https://*/*"];
+      if (!(await chrome.permissions.request({ origins }))) {
+        throw new Error("Website access is required for email or WhatsApp checks. Disable both checks to continue without it.");
+      }
     }
-  });
 
-  chrome.tabs.create({ url: chrome.runtime.getURL("dashboard.html") });
+    await chrome.storage.local.set({ relayToken: token });
+    let health;
+    try {
+      health = await fetch(`${RELAY_URL}/health`);
+    } catch {
+      throw new Error("Cannot reach the local relay. Start smtp-relay and verify RELAY_ALLOWED_ORIGINS in its .env file.");
+    }
+    if (!health.ok) throw new Error(`Local relay returned HTTP ${health.status}`);
+
+    const startedAt = Date.now();
+    const scrapeJob = {
+      niche,
+      searchTerm,
+      country,
+      state,
+      targetCount,
+      collectEmails,
+      checkWhatsapp,
+      relayToken: token,
+      startedAt
+    };
+    await chrome.storage.local.set({
+      scrapeJob,
+      liveScrapeState: {
+        running: true,
+        searchTerm,
+        message: "Opening Google Maps search...",
+        updatedAt: startedAt
+      }
+    });
+
+    const tab = await chrome.tabs.create({ url });
+    scrapeJob.tabId = tab.id;
+    await chrome.storage.local.set({ scrapeJob });
+    setStatus(`Opening Maps for "${searchTerm}"...`);
+    await waitForTabLoad(tab.id);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await chrome.tabs.create({ url: chrome.runtime.getURL("dashboard.html") });
+  } catch (err) {
+    setStatus(err?.message || "Could not start the search and collection job.");
+  }
 });
+
+async function waitForTabLoad(tabId) {
+  await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+      reject(new Error("Google Maps did not finish loading in time."));
+    }, 60000);
+
+    function onUpdated(updatedTabId, changeInfo) {
+      if (updatedTabId !== tabId || changeInfo.status !== "complete") return;
+      clearTimeout(timeout);
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+      resolve();
+    }
+
+    chrome.tabs.onUpdated.addListener(onUpdated);
+    chrome.tabs.get(tabId).then((tab) => {
+      if (tab.status === "complete") onUpdated(tabId, { status: "complete" });
+    }).catch((err) => {
+      clearTimeout(timeout);
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+      reject(err);
+    });
+  });
+}

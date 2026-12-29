@@ -2,7 +2,7 @@
 <html>
 <head>
   <meta charset="UTF-8">
-  <title>Lead Exporter Dashboard</title>
+  <title>LeadMarket Dashboard</title>
   <style>
     * { box-sizing: border-box; }
     html, body {
@@ -34,6 +34,8 @@
     }
     #stopBtn { background: #d93025; color: white; }
     #exportBtn { background: #0f9d58; color: white; }
+    #sendAllBtn { background: #6f42c1; color: white; }
+    .send-lead-btn { width: auto; margin: 0; padding: 5px 9px; background: #6f42c1; color: white; }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
 
     .stats {
@@ -90,13 +92,14 @@
     <div class="brand">
       <img src="icons/icon.svg" alt="Logo" />
       <div>
-        <h1>Local Lead Exporter Dashboard</h1>
+        <h1>LeadMarket Dashboard</h1>
         <div class="search-subtitle" id="searchSubtitle">Search: —</div>
       </div>
     </div>
     <div class="actions">
       <button id="stopBtn">Stop</button>
       <button id="exportBtn" disabled>Export CSV</button>
+      <button id="sendAllBtn" disabled>Send All Eligible</button>
     </div>
   </div>
 
@@ -150,6 +153,7 @@
           <th>Maps Link</th>
           <th>Email</th>
           <th>WhatsApp</th>
+          <th>Send</th>
         </tr>
       </thead>
       <tbody id="resultsBody"></tbody>

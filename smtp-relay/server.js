@@ -2,15 +2,27 @@ import "dotenv/config";
 import fs from "fs";
 import cors from "cors";
 import path from "path";
+import { fileURLToPath } from "url";
 import express from "express";
 import nodemailer from "nodemailer";
+import { parseCsv } from "./csv.js";
+import { createLeadSubject, firstEmailAddress, renderLeadEmail } from "./email.js";
 
 const app = express();
-const PORT = process.env.PORT || 3847;
-const RELAY_TOKEN = process.env.RELAY_TOKEN || "change-me-token";
+const PORT = Number(process.env.PORT || 3847);
+const RELAY_TOKEN = process.env.RELAY_TOKEN || "";
+const ALLOWED_ORIGINS = new Set(
+  (process.env.RELAY_ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+);
 
-const DATA_DIR = path.join(process.cwd(), "data");
+const DATA_DIR = process.env.RELAY_DATA_DIR
+  ? path.resolve(process.env.RELAY_DATA_DIR)
+  : path.join(path.dirname(fileURLToPath(import.meta.url)), "data");
 const MASTER_CSV = path.join(DATA_DIR, "leads.csv");
+const EMAIL_TEMPLATE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../email-template/template-01.html");
 
 const HEADERS = [
   "Lead Key",
@@ -18,6 +30,10 @@ const HEADERS = [
   "Sponsored",
   "Has Website",
   "Has Email",
+  "Country",
+  "State / Province",
+  "Niche",
+  "Search Term",
   "Category",
   "Website",
   "Google Maps Link",
@@ -31,7 +47,17 @@ const HEADERS = [
   "Last Error"
 ];
 
-app.use(cors());
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || ALLOWED_ORIGINS.has(origin)) {
+      callback(null, true);
+      return;
+    }
+    callback(new Error("Origin is not allowed by the local relay."));
+  },
+  methods: ["GET", "POST", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "x-relay-token"]
+}));
 app.use(express.json({ limit: "2mb" }));
 
 function requireRelayToken(req, res, next) {
@@ -61,36 +87,12 @@ function csvEscape(val = "") {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-function parseCsvLine(line) {
-  const out = [];
-  let cur = "";
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (inQuotes && ch === '"' && line[i + 1] === '"') {
-      cur += '"';
-      i++;
-    } else if (ch === '"') {
-      inQuotes = !inQuotes;
-    } else if (ch === "," && !inQuotes) {
-      out.push(cur);
-      cur = "";
-    } else {
-      cur += ch;
-    }
-  }
-  out.push(cur);
-  return out;
-}
-
 function readMasterLeads() {
   ensureMasterCsv();
-  const raw = fs.readFileSync(MASTER_CSV, "utf8").trim();
-  if (!raw) return [];
-  const [headerLine, ...lines] = raw.split(/\r?\n/);
-  const cols = parseCsvLine(headerLine);
-  return lines.filter(Boolean).map((line) => {
-    const vals = parseCsvLine(line);
+  const rows = parseCsv(fs.readFileSync(MASTER_CSV, "utf8"));
+  if (!rows.length) return [];
+  const [cols, ...records] = rows;
+  return records.filter((row) => row.some(Boolean)).map((vals) => {
     return Object.fromEntries(cols.map((c, idx) => [c, vals[idx] ?? ""]));
   });
 }
@@ -128,7 +130,8 @@ function countSentToday(rows) {
 }
 
 function normalizeIncomingLead(raw = {}) {
-  const email = String(raw["Email"] ?? raw.email ?? "").trim();
+  const incomingEmail = String(raw["Email"] ?? raw.email ?? "").trim();
+  const email = incomingEmail === "N/A" ? "" : incomingEmail;
   const phone = String(raw["Phone"] ?? raw.phone ?? "").trim();
   const website = String(raw["Website"] ?? raw.website ?? "").trim();
   const name = String(raw["Name"] ?? raw.name ?? "").trim();
@@ -138,7 +141,11 @@ function normalizeIncomingLead(raw = {}) {
     "Name": name,
     "Sponsored": String(raw["Sponsored"] ?? (raw.sponsored ? "Yes" : "No")),
     "Has Website": String(raw["Has Website"] ?? (website && website !== "N/A" ? "Yes" : "No")),
-    "Has Email": String(raw["Has Email"] ?? (email && email !== "N/A" ? "Yes" : "No")),
+    "Has Email": String(raw["Has Email"] ?? (email ? "Yes" : "No")),
+    "Country": String(raw["Country"] ?? raw.country ?? ""),
+    "State / Province": String(raw["State / Province"] ?? raw.state ?? ""),
+    "Niche": String(raw["Niche"] ?? raw.niche ?? ""),
+    "Search Term": String(raw["Search Term"] ?? raw.searchTerm ?? ""),
     "Category": String(raw["Category"] ?? raw.category ?? ""),
     "Website": website || "N/A",
     "Google Maps Link": String(raw["Google Maps Link"] ?? raw.mapsUrl ?? ""),
@@ -193,7 +200,10 @@ app.get("/leads", requireRelayToken, (req, res) => {
 });
 
 app.post("/leads/upsert", requireRelayToken, async (req, res) => {
-  const incoming = Array.isArray(req.body?.leads) ? req.body.leads : [];
+  if (!Array.isArray(req.body?.leads)) {
+    return res.status(400).json({ ok: false, error: "Expected leads to be an array" });
+  }
+  const incoming = req.body.leads;
   const forceStatus = Boolean(req.body?.forceStatus);
 
   try {
@@ -231,7 +241,15 @@ app.post("/leads/upsert", requireRelayToken, async (req, res) => {
           "Name": next["Name"] || prev["Name"],
           "Sponsored": next["Sponsored"] || prev["Sponsored"],
           "Has Website": next["Has Website"] || prev["Has Website"],
-          "Has Email": next["Has Email"] || prev["Has Email"],
+          "Has Email": next.Email
+            ? "Yes"
+            : prev.Email && prev.Email !== "N/A"
+              ? "Yes"
+              : "No",
+          "Country": next["Country"] || prev["Country"],
+          "State / Province": next["State / Province"] || prev["State / Province"],
+          "Niche": next["Niche"] || prev["Niche"],
+          "Search Term": next["Search Term"] || prev["Search Term"],
           "Category": next["Category"] || prev["Category"],
           "Website": next["Website"] && next["Website"] !== "N/A" ? next["Website"] : prev["Website"],
           "Google Maps Link": next["Google Maps Link"] || prev["Google Maps Link"],
@@ -328,6 +346,10 @@ app.post("/send", requireRelayToken, async (req, res) => {
     return res.json({ ok: true, dryRun: true, messageId: `dry-${Date.now()}` });
   }
 
+  if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
+    return res.status(503).json({ ok: false, error: "SMTP_USER and SMTP_PASS must be configured to send email" });
+  }
+
   try {
     const transporter = createTransport();
     const senderEmail = fromEmail || process.env.SMTP_USER;
@@ -344,7 +366,143 @@ app.post("/send", requireRelayToken, async (req, res) => {
   }
 });
 
-app.listen(PORT, "127.0.0.1", () => {
-  ensureMasterCsv();
-  console.log(`DecodeMH SMTP Relay listening on http://127.0.0.1:${PORT}`);
+app.post("/leads/send", requireRelayToken, async (req, res) => {
+  const keys = Array.isArray(req.body?.leadKeys)
+    ? [...new Set(req.body.leadKeys.map((key) => String(key || "").trim()).filter(Boolean))]
+    : req.body?.leadKey
+      ? [String(req.body.leadKey).trim()]
+      : [];
+  if (keys.length === 0 || keys.length > 1000) {
+    return res.status(400).json({ ok: false, error: "Provide 1 to 1,000 lead keys" });
+  }
+  if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
+    return res.status(503).json({ ok: false, error: "SMTP_USER and SMTP_PASS must be configured to send email" });
+  }
+
+  let template;
+  try {
+    template = fs.readFileSync(EMAIL_TEMPLATE, "utf8");
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: `Could not read email template: ${err.message}` });
+  }
+
+  const transporter = createTransport();
+  const results = [];
+
+  for (const leadKey of keys) {
+    let claimedLead;
+    try {
+      claimedLead = await enqueueWrite(() => {
+        const rows = readMasterLeads();
+        const lead = rows.find((row) => (row["Lead Key"] || makeLeadKey(row)) === leadKey);
+        if (!lead) return { error: "Lead not found", status: "skipped" };
+        const status = String(lead["Email Status"] || "").toLowerCase();
+        if (status === "sent" || status === "sending") {
+          return { error: `Lead is already ${status}`, status };
+        }
+        if (!firstEmailAddress(lead.Email)) {
+          return { error: "Lead has no valid email address", status: "skipped" };
+        }
+
+        lead["Email Status"] = "sending";
+        lead["Last Error"] = "";
+        writeMasterLeads(rows);
+        return { ...lead };
+      });
+    } catch (err) {
+      results.push({ leadKey, status: "failed", error: err.message });
+      continue;
+    }
+
+    if (claimedLead.error) {
+      results.push({ leadKey, status: claimedLead.status, error: claimedLead.error });
+      continue;
+    }
+
+    const to = firstEmailAddress(claimedLead.Email);
+    const subject = createLeadSubject(claimedLead);
+    const html = renderLeadEmail(template, claimedLead);
+    try {
+      const info = await transporter.sendMail({
+        from: `"${process.env.SMTP_FROM_NAME || "LeadMarket"}" <${process.env.SMTP_USER}>`,
+        to,
+        subject,
+        html,
+        text: html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
+      });
+
+      try {
+        await enqueueWrite(() => {
+          const rows = readMasterLeads();
+          const lead = rows.find((row) => (row["Lead Key"] || makeLeadKey(row)) === leadKey);
+          if (!lead) throw new Error("Email sent, but the lead row disappeared before status could be saved.");
+          lead["Email Status"] = "sent";
+          lead["Sent At"] = new Date().toISOString();
+          lead["Last Error"] = "";
+          writeMasterLeads(rows);
+        });
+        results.push({ leadKey, status: "sent", subject, messageId: info.messageId });
+      } catch (err) {
+        results.push({
+          leadKey,
+          status: "sending",
+          subject,
+          messageId: info.messageId,
+          error: `Email was sent but its status could not be saved: ${err.message}`
+        });
+      }
+    } catch (err) {
+      try {
+        await enqueueWrite(() => {
+          const rows = readMasterLeads();
+          const lead = rows.find((row) => (row["Lead Key"] || makeLeadKey(row)) === leadKey);
+          if (!lead) return;
+          lead["Email Status"] = "failed";
+          lead["Last Error"] = err.message || "Send failed";
+          writeMasterLeads(rows);
+        });
+      } catch (statusError) {
+        results.push({
+          leadKey,
+          status: "sending",
+          error: `Email failed (${err.message}); could not save failure status (${statusError.message})`
+        });
+        continue;
+      }
+      results.push({ leadKey, status: "failed", error: err.message || "Send failed" });
+    }
+  }
+
+  const sent = results.filter((result) => result.status === "sent").length;
+  res.json({ ok: true, sent, results });
 });
+
+export { app, parseCsv };
+
+function validateRuntimeConfig() {
+  if (RELAY_TOKEN.length < 32 || /^(change[-_ ]?me|replace[_ -])/i.test(RELAY_TOKEN)) {
+    throw new Error("Set RELAY_TOKEN to a unique random secret of at least 32 characters in .env.");
+  }
+  if (ALLOWED_ORIGINS.size === 0) {
+    throw new Error("Set RELAY_ALLOWED_ORIGINS to the extension's exact chrome-extension:// origin in .env.");
+  }
+  if ([...ALLOWED_ORIGINS].some((origin) => !/^chrome-extension:\/\/[a-p]{32}$/.test(origin))) {
+    throw new Error("RELAY_ALLOWED_ORIGINS must contain only exact chrome-extension:// IDs.");
+  }
+  if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
+    throw new Error("PORT must be a valid TCP port.");
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    validateRuntimeConfig();
+    ensureMasterCsv();
+    app.listen(PORT, "127.0.0.1", () => {
+      console.log(`Local lead relay listening on http://127.0.0.1:${PORT}`);
+    });
+  } catch (err) {
+    console.error(`Could not start local lead relay: ${err.message}`);
+    process.exitCode = 1;
+  }
+}

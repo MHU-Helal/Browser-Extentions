@@ -19,7 +19,12 @@
 
     if (msg.action === "START_SCRAPE_STREAM") {
       stopFlag = false;
-      runStreamScrape(msg.limit || 200, String(msg.jobId || ""));
+      const requestedCount = Number(msg.limit);
+      const targetCount =
+        Number.isInteger(requestedCount) && requestedCount > 0
+          ? Math.min(requestedCount, 1000)
+          : null;
+      runStreamScrape(targetCount, String(msg.jobId || ""));
       sendResponse({ ok: true });
       return false;
     }
@@ -69,7 +74,7 @@
     } catch {}
   }
 
-  async function runStreamScrape(limit, jobId) {
+  async function runStreamScrape(targetCount, jobId) {
     const feed = document.querySelector('div[role="feed"]');
     if (!feed) {
       await saveBuffer(jobId, { status: "error", error: "Results feed not found on Google Maps." });
@@ -77,23 +82,32 @@
       return;
     }
 
-    await saveBuffer(jobId, { status: "scrolling", loaded: 0, target: limit, items: [] });
+    await saveBuffer(jobId, {
+      status: "scrolling",
+      loaded: 0,
+      target: targetCount,
+      items: []
+    });
 
     let links = [];
     let stagnantRounds = 0;
     let scrollAttempts = 0;
-    const maxScrollAttempts = Math.max(20, Math.ceil(limit / 4));
+    const maxScrollAttempts = 300;
 
-    while (links.length < limit && scrollAttempts < maxScrollAttempts && !stopFlag) {
+    while (
+      (!targetCount || links.length < targetCount) &&
+      scrollAttempts < maxScrollAttempts &&
+      !stopFlag
+    ) {
       const prevCount = links.length;
       feed.scrollTop = feed.scrollHeight;
       feed.scrollBy(0, 1800);
       await sleep(1000);
 
       links = Array.from(document.querySelectorAll('a[href*="/maps/place/"]'));
-      const loaded = Math.min(links.length, limit);
-      await saveBuffer(jobId, { status: "scrolling", loaded, target: limit });
-      emit("SCRAPE_HEARTBEAT", { jobId, phase: "scrolling", loaded, target: limit });
+      const loaded = targetCount ? Math.min(links.length, targetCount) : links.length;
+      await saveBuffer(jobId, { status: "scrolling", loaded, target: targetCount });
+      emit("SCRAPE_HEARTBEAT", { jobId, phase: "scrolling", loaded, target: targetCount });
 
       if (links.length === prevCount) {
         stagnantRounds++;
@@ -104,10 +118,10 @@
       scrollAttempts++;
     }
 
-    const targets = links.slice(0, limit);
+    const targets = targetCount ? links.slice(0, targetCount) : links;
     if (targets.length === 0) {
-      await saveBuffer(jobId, { status: "complete", stopped: true, items: [] });
-      emit("SCRAPE_COMPLETE", { jobId, stopped: true });
+      await saveBuffer(jobId, { status: "complete", stopped: stopFlag, items: [] });
+      emit("SCRAPE_COMPLETE", { jobId, stopped: stopFlag });
       return;
     }
 
@@ -147,9 +161,7 @@
             const aria = phoneBtn.getAttribute("aria-label") || "";
             phone = aria.replace(/^Phone:\s*/i, "").trim() || phoneBtn.innerText.trim();
           }
-          const mapsUrl = /\/maps\/place\//.test(location.href)
-            ? location.href
-            : hrefSnapshot || "N/A";
+          const mapsUrl = hrefSnapshot || "N/A";
 
           batch.push({ name, category, website, phone, rating, mapsUrl, sponsored });
         }
@@ -168,6 +180,11 @@
       } catch {
         // Skip single broken card and continue
       }
+    }
+
+    if (batch.length > 0) {
+      await saveBuffer(jobId, { status: "streaming", appendItems: batch });
+      emit("SCRAPE_BATCH", { jobId, items: batch, index: targets.length, total: targets.length });
     }
 
     await saveBuffer(jobId, { status: "complete", stopped: stopFlag });

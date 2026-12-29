@@ -1,3 +1,5 @@
 smtp-relay/node_modules
 smtp-relay/.env
+smtp-relay/data/leads.csv
+smtp-relay/data/leads-backup-*.csv
 bin/*

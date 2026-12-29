@@ -110,19 +110,29 @@ async function enrichLead(website, phone) {
   const emails = new Set();
   let hasWhatsApp = false;
 
-  if (website && website !== "N/A" && website.startsWith("http")) {
-    const pagesToCheck = [website];
+  if (website && website !== "N/A") {
+    let baseUrl;
     try {
-      const origin = new URL(website).origin;
-      pagesToCheck.push(
-        `${origin}/contact`,
-        `${origin}/contact-us`,
-        `${origin}/about`,
-        `${origin}/about-us`
-      );
+      baseUrl = new URL(website);
     } catch {
-      // Ignore invalid URL
+      return { email: "N/A", whatsapp: "Not Detected" };
     }
+    if (
+      !["http:", "https:"].includes(baseUrl.protocol) ||
+      baseUrl.username ||
+      baseUrl.password
+    ) {
+      return { email: "N/A", whatsapp: "Not Detected" };
+    }
+
+    const origin = baseUrl.origin;
+    const pagesToCheck = [
+      baseUrl.href,
+      `${origin}/contact`,
+      `${origin}/contact-us`,
+      `${origin}/about`,
+      `${origin}/about-us`
+    ];
 
     for (const url of [...new Set(pagesToCheck)]) {
       const html = await fetchPageWithTimeout(url);
