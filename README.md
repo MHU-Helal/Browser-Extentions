@@ -1,72 +1,190 @@
-# LeadMarket
+# DecodeMH LeadPro
 
-LeadMarket is a Chrome extension and local Node.js relay. It searches Google Maps
-for a niche and country/state, collects listings until the results end (or an
-optional target is reached), enriches them, and upserts them into one local CSV
-file. Once collection finishes, you can send the included template to leads
-individually or confirm sending to all eligible unsent leads.
+DecodeMH LeadPro is a Chrome extension for collecting Google Maps leads, enriching them with website contacts, cleaning the lead list, exporting CSV, and running Gmail/WhatsApp outreach.
 
-## Setup
+## Main Features
 
-1. Install Node.js 18 or later.
-2. Load this folder as an unpacked extension from `chrome://extensions`.
-3. Copy the extension ID shown by Chrome.
-4. In `smtp-relay`, copy `.env.sample` to `.env` and configure:
-   - `RELAY_TOKEN`: a unique secret of at least 32 characters.
-   - `RELAY_ALLOWED_ORIGINS`: `chrome-extension://` followed by the copied ID.
-   - `SMTP_USER` and `SMTP_PASS` to send template emails from the dashboard or use `/send`.
+### Google Maps Lead Extraction
 
-   Generate a relay token with `openssl rand -hex 32`.
-5. Start the local relay:
+- Open or search Google Maps from the extension.
+- Extract business name, type, rating, badge, Maps URL, niche, city/state, and country.
+- Scroll through search results and collect leads.
+- Fetch details from place panels for website and phone/WhatsApp.
+- Keep sponsored listings or hide them.
+- Stop extraction at any time.
+- New leads are added to the current stored list instead of replacing it.
+- Existing leads are deduplicated by business name, website, email, and phone.
 
-   ```sh
-   cd smtp-relay
-   npm ci
-   npm start
-   ```
+### Website Email/Contact Scanning
 
-6. In the extension popup, enter the same relay token and search details.
-   Email extraction and WhatsApp-link checks prompt for optional website access.
-   If access is declined, turn both checks off to collect listing details only.
-7. Click **Search Maps & Collect Leads**. The extension opens Maps and the
-   dashboard automatically. Leave the local relay running while collecting.
+- Scan a lead's website for email addresses, WhatsApp links, and phone numbers.
+- Scan only newly collected leads during a new extraction.
+- Scan only leads with a website and missing email from the Dashboard.
+- Search raw HTML and regular visible text elements for email addresses.
+- Detect standard emails and obfuscated forms such as `[at]`, `(at)`, ` at `, `[dot]`, `(dot)`, ` dot `, `&#64;`, `&#x40;`, `&commat;`, `&#46;`, `&#x2e;`, and `&period;`.
+- Detect `mailto:` links, JSON-LD email fields, Cloudflare `data-cfemail` values, and plain-text emails.
+- Prioritize contact pages before about/support pages.
+- Support contact-page URL variants including:
+  - `/contact/`
+  - `/contact-us/`
+  - `/contact_us/`
+  - `/contactus/`
+  - `/reach/`
+  - `/connect/`
+- Follow same-domain contact/about/support/reach/connect links when the homepage has no email.
+- Also scan a prioritized contact URL when the homepage already has email, so additional contact-page emails can be collected.
+- Ignore common non-contact domains and file-like email values.
+- Use configurable concurrency for simultaneous website scans.
 
-The country field includes common locations and a manual option. The state /
-province field offers all 50 US states and accepts free-form locations.
-Leaving the minimum lead count blank scans until the Maps results reach the
-bottom; entering a number from 1 to 1,000 stops after that many listings when
-available.
+### Lead Dashboard
 
-## Local lead file and email relay
+- View and edit every stored lead field.
+- Search across business, type, rating, website, email, phone, badge, niche, location, Maps URL, and email status.
+- Edit email status directly from a dropdown.
+- Available email statuses:
+  - Not sent
+  - Pending
+  - Queued
+  - Sending
+  - Sent
+  - Resent
+  - Failed
+- Send or resend email from an individual dashboard row.
+- Remove individual leads.
+- Scan missing emails for dashboard rows with a website and no email.
+- Check duplicates by normalized business name, website, email, or phone.
+- Highlight duplicate rows for manual cleanup.
+- Open the dashboard in a full-size browser tab.
+- Open the dashboard in a default-size popup window.
+- Export the stored master lead list to CSV.
+- Export includes Email Status and Email Sent At.
 
-Collected leads are merged by lead key into `smtp-relay/data/leads.csv`.
-Existing sent statuses are preserved when an existing lead is encountered.
-The CSV is created on relay startup and ignored by Git so collected business
-data stays on the local machine. A downloadable CSV is also produced by the
-dashboard.
+### Gmail Outreach
 
-The relay binds only to `127.0.0.1`. API endpoints other than `/health` require
-the `x-relay-token` header. The dashboard uses
-`email-template/template-01.html`; its subject combines the business name and
-searched niche, and `{{category}}` in the template is filled with that niche.
-It sends to the first valid extracted email address for each lead. Use the
-per-row **Send** action or confirm **Send All Eligible**; nothing is sent
-automatically during scraping. Email statuses are written back to the same CSV.
-The `/send` endpoint remains available for manually supplied message content.
+- Send Gmail to email leads through a local Node/Nodemailer server.
+- Configure subject, sender name, Gmail HTML template, and placeholders.
+- Filter outreach by a single email status:
+  - All statuses
+  - Not sent
+  - Pending
+  - Queued
+  - Sending
+  - Sent
+  - Resent
+  - Failed
+- Queue email sends instead of sending all messages immediately.
+- Retry failed sends up to three attempts.
+- Track queued, processing, sent, failed, pending, resent, and waiting-server states.
+- Use send delay settings for bulk Gmail outreach.
+- Force resend when a status is reset to Not sent, Pending, or Failed.
+- Track Sent/Resent after a successful send.
+- Show mini status counts in Outreach:
+  - Sent
+  - Resent
+  - Queued
+  - Not sent
+- Download the master CSV automatically when the Gmail queue finishes.
 
-## Development checks
+### WhatsApp Outreach
 
-```sh
-cd smtp-relay
-npm test
+- Generate WhatsApp Web links from stored phone numbers.
+- Use a default country code when a number has no country code.
+- Limit the number of generated links.
+- Open generated WhatsApp Web links in browser tabs.
+- Use a customizable WhatsApp message template.
+
+### Templates
+
+- Customize Gmail HTML template.
+- Customize WhatsApp message template.
+- Use placeholders for business name, type, niche, city/state, country, sender name, and greeting.
+
+### CSV Merge and Export
+
+- Merge a master CSV with one or more additional CSV files.
+- Use current stored leads as the master when no master file is selected.
+- Import Email Status and Email Sent At from CSV.
+- Deduplicate merged rows by phone/email and business contact keys.
+- Export current leads to CSV.
+- Export master leads with status fields.
+
+### Settings and Local Server
+
+- Configure extraction options:
+  - Scan websites
+  - Fetch details
+  - Keep sponsored listings
+- Configure scrolls, detail limit, concurrency, and card selection delay.
+- Configure Gmail send delay.
+- Save settings automatically.
+- Start the local Node server with the Windows Start Local Server button through Native Messaging.
+- Use the local server only on `127.0.0.1:3000`.
+
+## Installation
+
+### 1. Load the Chrome Extension
+
+1. Open `chrome://extensions`.
+2. Enable Developer mode.
+3. Click **Load unpacked**.
+4. Select this project folder.
+5. Reload the extension after code changes.
+
+### 2. Install Node Dependencies
+
+```powershell
+npm install
 ```
 
-JavaScript syntax can be checked from the repository root with:
+### 3. Configure Gmail
 
-```sh
-node --check popup.js
-node --check dashboard.js
-node --check content.js
-node --check background.js
-node --check smtp-relay/server.js
+Create a `.env` file in the project folder:
+
+```env
+GMAIL_USER=your-gmail-address@gmail.com
+GMAIL_APP_PASSWORD=your-google-app-password
+PORT=3000
 ```
+
+Use a Google App Password for the Gmail account. Do not place a regular Gmail password in `.env`.
+
+### 4. Start the Local Server
+
+Run:
+
+```powershell
+npm start
+```
+
+The server listens on `127.0.0.1:3000`.
+
+Keep it running while sending Gmail outreach.
+
+## Windows Native Messaging Start Button
+
+The Settings tab can start the local server through Windows Native Messaging.
+
+1. Install Python 3 and ensure `py` is available from the Windows command line.
+2. Run `install-native-host.bat`.
+3. Reload the extension in `chrome://extensions`.
+4. Open Settings and click **Start Local Server**.
+
+The Native Messaging host starts `node server.js` in the project folder and keeps it running.
+
+The `com.leadextractor.server.json` allowed origin is configured for the extension ID currently listed in that file. If the extension ID changes after loading the unpacked extension, update the allowed origin in the Native Messaging manifest and rerun `install-native-host.bat`.
+
+## Typical Workflow
+
+1. Open the Scrapping tab.
+2. Enter niche, city/state, and country.
+3. Open/Search Google Maps.
+4. Click Extract & Scan.
+5. Review the scrapping preview.
+6. Open the Dashboard.
+7. Search, edit, scan missing emails, check duplicates, and clean rows.
+8. Change email statuses before outreach.
+9. Open Outreach.
+10. Select an email status filter.
+11. Send Gmail through the local server.
+12. Use WhatsApp links for manual WhatsApp outreach.
+13. Export master CSV when finished.

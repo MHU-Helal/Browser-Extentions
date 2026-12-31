@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DecodeMH — Provides Digital Services</title>
+    <style>
+      @keyframes floatSoft {
+        0%,
+        100% {
+          transform: translateY(0px);
+        }
+        50% {
+          transform: translateY(-3px);
+        }
+      }
+      @keyframes pulseGlow {
+        0%,
+        100% {
+          box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.45);
+        }
+        50% {
+          box-shadow: 0 0 0 10px rgba(59, 130, 246, 0);
+        }
+      }
+      @keyframes feedbackOne {
+        0%,
+        49% {
+          opacity: 1;
+          visibility: visible;
+        }
+        50%,
+        100% {
+          opacity: 0;
+          visibility: hidden;
+        }
+      }
+      @keyframes feedbackTwo {
+        0%,
+        49% {
+          opacity: 0;
+          visibility: hidden;
+        }
+        50%,
+        100% {
+          opacity: 1;
+          visibility: visible;
+        }
+      }
+      .anim-float {
+        animation: floatSoft 3.6s ease-in-out infinite;
+      }
+      .cta-btn {
+        animation: pulseGlow 2.6s ease-in-out infinite;
+        transition:
+          transform 0.2s ease,
+          background-color 0.2s ease;
+      }
+      .cta-btn:hover {
+        transform: translateY(-2px);
+        background-color: #1d4ed8 !important;
+      }
+      .card-hover {
+        transition:
+          transform 0.2s ease,
+          border-color 0.2s ease;
+      }
+      .card-hover:hover {
+        transform: translateY(-2px);
+        border-color: #3b82f6 !important;
+      }
+      .feedback-carousel {
+        position: relative;
+        height: 190px;
+        overflow: hidden;
+      }
+      .feedback-card {
+        position: absolute;
+        inset: 0;
+        height: 190px;
+        box-sizing: border-box;
+        display: table;
+        width: 100%;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 14px 22px;
+        text-align: center;
+      }
+      .feedback-card-one {
+        border-top: 3px solid #2563eb;
+        animation: feedbackOne 10s ease-in-out infinite;
+      }
+      .feedback-card-two {
+        border-top: 3px solid #10b981;
+        opacity: 0;
+        visibility: hidden;
+        animation: feedbackTwo 10s ease-in-out infinite;
+      }
+      .feedback-card-content {
+        display: table-cell;
+        vertical-align: middle;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body
+    style="
+      margin: 0;
+      padding: 0;
+      background-color: #eef2f7;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #0f172a;
+    "
+  >
+    <table
+      role="presentation"
+      cellpadding="0"
+      cellspacing="0"
+      border="0"
+      width="100%"
+      style="background-color: #eef2f7; padding: 26px 12px"
+    >
+      <tr>
+        <td align="center">
+          <table
+            role="presentation"
+            cellpadding="0"
+            cellspacing="0"
+            border="0"
+            width="100%"
+            style="
+              max-width: 620px;
+              background-color: #ffffff;
+              border-radius: 16px;
+              overflow: hidden;
+              border: 1px solid #dbe3ee;
+              box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+            "
+          >
+            <!-- HEADER -->
+            <tr>
+              <td
+                style="
+                  background: linear-gradient(135deg, #0b1020 0%, #172554 100%);
+                  padding: 20px 28px;
+                  color: #ffffff;
+                "
+              >
+                <table
+                  role="presentation"
+                  cellpadding="0"
+                  cellspacing="0"
+                  border="0"
+                  width="100%"
+                >
+                  <tr>
+                    <td style="vertical-align: middle">
+                      <span
+                        class="anim-float"
+                        style="
+                          display: inline-flex;
+                          align-items: center;
+                          gap: 10px;
+                          font-size: 18px;
+                          font-weight: 700;
+                          letter-spacing: 0.3px;
+                        "
+                      >
+                        <a
+                          href="https://decodemh.com"
+                          target="_blank"
+                          rel="noopener"
+                          style="color: #ffffff; text-decoration: none"
+                          >DecodeMH</a
+                        >
+                      </span>
+                    </td>
+                    <td
+                      align="right"
+                      style="
+                        vertical-align: middle;
+                        font-size: 12px;
+                        color: #bfdbfe;
+                      "
+                    >
+                      Provides Digital Services
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- SECTION 1: ADDRESSING THE CLIENT -->
+            <tr>
+              <td
+                style="
+                  padding: 30px 28px 20px 28px;
+                  border-bottom: 1px solid #f1f5f9;
+                "
+              >
+                <p
+                  style="
+                    margin: 0 0 12px 0;
+                    font-size: 16px;
+                    font-weight: 700;
+                    color: #0f172a;
+                  "
+                >
+                  {{greeting}}
+                </p>
+                <p
+                  style="
+                    margin: 0 0 12px 0;
+                    font-size: 15px;
+                    line-height: 1.65;
+                    color: #334155;
+                  "
+                >
+                  I came across
+                  <strong style="color: #0f172a">{{business_name}}</strong> and
+                  wanted to reach out.
+                </p>
+                <p
+                  style="
+                    margin: 0 0 12px 0;
+                    font-size: 14px;
+                    line-height: 1.65;
+                    color: #475569;
+                  "
+                >
+                  Your core offering stands out—we help businesses like
+                  {{business_name}} grow online and turn local demand into
+                  inquiries. If you ever need support, you can reach out to us
+                  for:
+                </p>
+                <ul
+                  style="
+                    margin: 0 0 12px 0;
+                    padding-left: 18px;
+                    font-size: 14px;
+                    line-height: 1.65;
+                    color: #475569;
+                  "
+                >
+                  <li style="margin: 0 0 6px 0">
+                    <strong style="color: #0f172a">Website design:</strong>
+                    Clean, conversion-focused layouts, mobile UX, and
+                    brand-aligned service pages.
+                  </li>
+                  <li style="margin: 0 0 6px 0">
+                    <strong style="color: #0f172a">Web development:</strong>
+                    Custom WordPress, PHP, and full-stack builds, speed
+                    optimization, and booking/quote integrations.
+                  </li>
+                  <li style="margin: 0 0 6px 0">
+                    <strong style="color: #0f172a">Website maintenance:</strong>
+                    Ongoing updates, backups, security and uptime monitoring,
+                    bug fixes, and quick page edits.
+                  </li>
+                  <li style="margin: 0 0 6px 0">
+                    <strong style="color: #0f172a">SEO:</strong> Local search
+                    optimization, Google Business Profile alignment, technical
+                    fixes, and service-area rankings.
+                  </li>
+                  <li style="margin: 0">
+                    <strong style="color: #0f172a">Content creation:</strong>
+                    Service guides, location-targeted articles, media
+                    production, and social/review copy.
+                  </li>
+                </ul>
+                <p
+                  style="
+                    margin: 0;
+                    font-size: 14px;
+                    line-height: 1.65;
+                    color: #475569;
+                  "
+                >
+                  Feel free to reply directly to this email whenever you want a
+                  second pair of eyes on your site or a quick quote.
+                </p>
+              </td>
+            </tr>
+
+            <!-- SECTION 2: OUR SERVICES -->
+            <tr style="line-height: 1.55">
+              <td style="padding: 24px 28px; border-bottom: 1px solid #f1f5f9">
+                <div
+                  style="
+                    font-size: 12px;
+                    font-weight: 700;
+                    text-transform: uppercase;
+                    letter-spacing: 0.9px;
+                    color: #2563eb;
+                    margin-bottom: 14px;
+                  "
+                >
+                  Our Services
+                </div>
+                <table
+                  role="presentation"
+                  cellpadding="0"
+                  cellspacing="0"
+                  border="0"
+                  width="100%"
+                >
+                  <tr>
+                    <td
+                      class="card-hover"
+                      style="
+                        background: #f8fafc;
+                        border: 1px solid #e2e8f0;
+                        border-radius: 12px;
+                        padding: 14px 16px;
+                      "
+                    >
+                      <table
+                        role="presentation"
+                        cellpadding="0"
+                        cellspacing="0"
+                        border="0"
+                        width="100%"
+                      >
+                        <tr>
+                          <td width="38" valign="top">
+                            <div
+                              style="
+                                color: white;
+                                width: 30px;
+                                height: 30px;
+                                border-radius: 8px;
+                                background: #000000;
+                                display: flex;
+                                align-items: center;
+                                justify-content: center;
+                              "
+                            >
+                              ◉
+                            </div>
+                          </td>
+                          <td>
+                            <div
+                              style="
+                                font-size: 14px;
+                                font-weight: 700;
+                                color: #0f172a;
+                              "
+                            >
+                              Web &amp; Software Development
+                            </div>
+                            <div
+                              style="
+                                font-size: 13px;
+                                color: #475569;
+                                margin-top: 2px;
+                              "
+                            >
+                              Responsive websites, WordPress &amp; custom PHP
+                              builds, ongoing maintenance, and ERP software
+                              solutions.
+                            </div>
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="height: 10px"></td>
+                  </tr>
+                  <tr>
+                    <td
+                      class="card-hover"
+                      style="
+                        background: #f8fafc;
+                        border: 1px solid #e2e8f0;
+                        border-radius: 12px;
+                        padding: 14px 16px;
+                      "
+                    >
+                      <table
+                        role="presentation"
+                        cellpadding="0"
+                        cellspacing="0"
+                        border="0"
+                        width="100%"
+                      >
+                        <tr>
+                          <td width="38" valign="top">
+                            <div
+                              style="
+                                color: white;
+                                width: 30px;
+                                height: 30px;
+                                border-radius: 8px;
+                                background: #000000;
+                                display: flex;
+                                align-items: center;
+                                justify-content: center;
+                              "
+                            >
+                              ◉
+                            </div>
+                          </td>
+                          <td>
+                            <div
+                              style="
+                                font-size: 14px;
+                                font-weight: 700;
+                                color: #0f172a;
+                              "
+                            >
+                              SEO &amp; Technical Optimization
+                            </div>
+                            <div
+                              style="
+                                font-size: 13px;
+                                color: #475569;
+                                margin-top: 2px;
+                              "
+                            >
+                              On-page SEO and code optimization to improve
+                              search visibility and load performance.
+                            </div>
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="height: 10px"></td>
+                  </tr>
+                  <tr>
+                    <td
+                      class="card-hover"
+                      style="
+                        background: #f8fafc;
+                        border: 1px solid #e2e8f0;
+                        border-radius: 12px;
+                        padding: 14px 16px;
+                      "
+                    >
+                      <table
+                        role="presentation"
+                        cellpadding="0"
+                        cellspacing="0"
+                        border="0"
+                        width="100%"
+                      >
+                        <tr>
+                          <td width="38" valign="top">
+                            <div
+                              style="
+                                color: white;
+                                width: 30px;
+                                height: 30px;
+                                border-radius: 8px;
+                                background: #000000;
+                                display: flex;
+                                align-items: center;
+                                justify-content: center;
+                              "
+                            >
+                              ◉
+                            </div>
+                          </td>
+                          <td>
+                            <div
+                              style="
+                                font-size: 14px;
+                                font-weight: 700;
+                                color: #0f172a;
+                              "
+                            >
+                              Website Update & Maintenance
+                            </div>
+                            <div
+                              style="
+                                font-size: 13px;
+                                color: #475569;
+                                margin-top: 2px;
+                              "
+                            >
+                              Content edits, plugin/core updates, uptime checks,
+                              bug fixes, backups, and ongoing site care.
+                            </div>
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="height: 10px"></td>
+                  </tr>
+                  <tr>
+                    <td
+                      class="card-hover"
+                      style="
+                        background: #f8fafc;
+                        border: 1px solid #e2e8f0;
+                        border-radius: 12px;
+                        padding: 14px 16px;
+                      "
+                    >
+                      <table
+                        role="presentation"
+                        cellpadding="0"
+                        cellspacing="0"
+                        border="0"
+                        width="100%"
+                      >
+                        <tr>
+                          <td width="38" valign="top">
+                            <div
+                              style="
+                                color: white;
+                                width: 30px;
+                                height: 30px;
+                                border-radius: 8px;
+                                background: #000000;
+                                display: flex;
+                                align-items: center;
+                                justify-content: center;
+                              "
+                            >
+                              ◉
+                            </div>
+                          </td>
+                          <td>
+                            <div
+                              style="
+                                font-size: 14px;
+                                font-weight: 700;
+                                color: #0f172a;
+                              "
+                            >
+                              Creative, Media &amp; Automation
+                            </div>
+                            <div
+                              style="
+                                font-size: 13px;
+                                color: #475569;
+                                margin-top: 2px;
+                              "
+                            >
+                              Graphic design, social video &amp; audio editing,
+                              digital content creation, and data merge
+                              automation.
+                            </div>
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- SECTION 3: CLIENT FEEDBACKS -->
+            <tr>
+              <td style="padding: 24px 28px; border-bottom: 1px solid #f1f5f9">
+                <div
+                  style="
+                    font-size: 12px;
+                    font-weight: 700;
+                    text-transform: uppercase;
+                    letter-spacing: 0.9px;
+                    color: #2563eb;
+                    margin-bottom: 14px;
+                  "
+                >
+                  Client Feedbacks
+                </div>
+                <div class="feedback-carousel">
+                  <div class="feedback-card feedback-card-one">
+                    <div class="feedback-card-content">
+                      <div
+                        style="
+                          color: #f59e0b;
+                          font-size: 16px;
+                          margin-bottom: 6px;
+                        "
+                      >
+                        &#9733;&#9733;&#9733;&#9733;&#9733;
+                      </div>
+                      <p
+                        style="
+                          margin: 0 0 8px 0;
+                          font-size: 13px;
+                          line-height: 1.5;
+                          color: #334155;
+                        "
+                      >
+                        &ldquo;Their work is absolutely TOP-NOTCH—beautifully
+                        designed with incredible attention to detail and
+                        professional throughout. Working with him was an
+                        absolute pleasure thanks to his deep understanding,
+                        seamless cooperation, and quick responsiveness. Highly
+                        recommend!&rdquo;
+                      </p>
+                      <div
+                        style="
+                          font-size: 12px;
+                          font-weight: 700;
+                          color: #0f172a;
+                        "
+                      >
+                        Website redesign
+                      </div>
+                    </div>
+                  </div>
+                  <div class="feedback-card feedback-card-two">
+                    <div class="feedback-card-content">
+                      <div
+                        style="
+                          color: #f59e0b;
+                          font-size: 16px;
+                          margin-bottom: 6px;
+                        "
+                      >
+                        &#9733;&#9733;&#9733;&#9733;&#9733;
+                      </div>
+                      <p
+                        style="
+                          margin: 0 0 8px 0;
+                          font-size: 13px;
+                          line-height: 1.5;
+                          color: #334155;
+                        "
+                      >
+                        &ldquo;They did an AMAZING job with my video editing
+                        project, showing extraordinary attention to detail.
+                        Working with them was a breeze thanks to their high
+                        level of cooperation and deep understanding of my needs.
+                        Highly recommended!&rdquo;
+                      </p>
+                      <div
+                        style="
+                          font-size: 12px;
+                          font-weight: 700;
+                          color: #0f172a;
+                        "
+                      >
+                        Motion Graphics
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </td>
+            </tr>
+
+            <!-- SECTION 4: CALL TO ACTION -->
+            <tr>
+              <td
+                style="
+                  padding: 28px;
+                  text-align: center;
+                  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+                "
+              >
+                <h2 style="margin: 0 0 8px 0; font-size: 20px; color: #0f172a">
+                  Ready for a quick walkthrough?
+                </h2>
+                <p style="margin: 0 0 18px 0; font-size: 14px; color: #475569">
+                  Pick a slot that fits your schedule—no pitch deck, just
+                  practical ideas for {{business_name}}.
+                </p>
+                <a
+                  href="https://calendly.com/"
+                  target="_blank"
+                  rel="noopener"
+                  class="cta-btn"
+                  style="
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 8px;
+                    background-color: #2563eb;
+                    color: #ffffff;
+                    font-size: 14px;
+                    font-weight: 700;
+                    text-decoration: none;
+                    padding: 13px 24px;
+                    border-radius: 10px;
+                  "
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <rect
+                      x="3"
+                      y="5"
+                      width="18"
+                      height="16"
+                      rx="3"
+                      stroke="#ffffff"
+                      stroke-width="2"
+                    />
+                    <path
+                      d="M8 3v4M16 3v4M3 10h18"
+                      stroke="#ffffff"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                  Schedule a Meeting
+                </a>
+              </td>
+            </tr>
+
+            <!-- FOOTER -->
+            <tr>
+              <td
+                style="
+                  background: #f8fafc;
+                  border-top: 1px solid #e2e8f0;
+                  padding: 22px 28px;
+                  font-size: 13px;
+                  line-height: 1.55;
+                  color: #334155;
+                "
+              >
+                <p style="margin: 0 0 6px 0; color: #64748b">Best regards,</p>
+                <p
+                  style="
+                    margin: 0;
+                    font-size: 15px;
+                    font-weight: 700;
+                    color: #0f172a;
+                  "
+                >
+                  {{from_name}}
+                </p>
+                <p style="margin: 0 0 10px 0; color: #475569">
+                  Founder |
+                  <strong style="color: #0f172a"
+                    ><a
+                      href="https://decodemh.com"
+                      target="_blank"
+                      rel="noopener"
+                      style="color: #2563eb; text-decoration: none"
+                      >DecodeMH</a
+                    ></strong
+                  >
+                </p>
+                <p style="margin: 0 0 10px 0">
+                  <a
+                    href="mailto:email@example.com"
+                    style="color: #2563eb; text-decoration: none"
+                    >Email</a> | 
+                  <a
+                    href="https://linkedin.com/"
+                    target="_blank"
+                    rel="noopener"
+                    style="color: #2563eb; text-decoration: none"
+                    >LinkedIn</a>
+                  |
+                  <a
+                    href="mailto:decodemh@gmail.com?subject=Unsubscribe%20Request&amp;body=Please%20unsubscribe%20me%20from%20DecodeMH's%20future%20emails."
+                    style="text-decoration: none; color: #2563eb;"
+                    >Unsubscribe</a>
+                </p>
+                
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

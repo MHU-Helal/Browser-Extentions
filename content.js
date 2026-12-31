@@ -1,193 +1,343 @@
 (() => {
-  if (window.__LEAD_EXPORTER_LOADED__) return;
-  window.__LEAD_EXPORTER_LOADED__ = true;
+  let stopRequested = false;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  let stopFlag = false;
+  const BLOCKED_HOSTS = [
+    "google.", "gstatic.com", "ggpht.com", "googleapis.com", "schema.org", "w3.org",
+    "facebook.com", "instagram.com", "twitter.com", "x.com", "linkedin.com",
+    "youtube.com", "tiktok.com", "wa.me", "api.whatsapp.com", "yelp.com", "zocdoc.com"
+  ];
 
-  chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-    if (msg.action === "PING") {
-      sendResponse({ ok: true });
-      return false;
-    }
+  const NON_CATEGORY_LABELS = new Set([
+    "book online", "website", "directions", "call", "save", "share",
+    "send to phone", "menu", "order online", "sponsored", "ad",
+    "open", "closed", "temporarily closed", "visited link"
+  ]);
 
-    if (msg.action === "STOP_SCRAPE") {
-      stopFlag = true;
-      sendResponse({ ok: true });
-      return false;
-    }
+  function cleanBusinessName(raw = "") {
+    return raw
+      .replace(/\s*[·•|]\s*visited link\s*$/i, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
 
-    if (msg.action === "START_SCRAPE_STREAM") {
-      stopFlag = false;
-      const requestedCount = Number(msg.limit);
-      const targetCount =
-        Number.isInteger(requestedCount) && requestedCount > 0
-          ? Math.min(requestedCount, 1000)
-          : null;
-      runStreamScrape(targetCount, String(msg.jobId || ""));
-      sendResponse({ ok: true });
-      return false;
-    }
-  });
+  function normalizeMatch(s = "") {
+    return cleanBusinessName(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  }
 
-  function isSponsoredCard(linkEl) {
-    const card =
-      linkEl.closest('div[jsaction*="mouseover"]') ||
-      linkEl.closest('div[role="article"]') ||
-      linkEl.parentElement?.parentElement?.parentElement;
-    if (!card) return false;
+  function namesMatch(a = "", b = "") {
+    const na = normalizeMatch(a);
+    const nb = normalizeMatch(b);
+    if (!na || !nb) return false;
+    if (na === nb) return true;
+    const shortA = na.split(" ").slice(0, 2).join(" ");
+    const shortB = nb.split(" ").slice(0, 2).join(" ");
+    return shortA.length >= 5 && (nb.includes(shortA) || na.includes(shortB));
+  }
 
-    const text = (card.innerText || "").toLowerCase();
-    const aria = (card.getAttribute("aria-label") || "").toLowerCase();
-
-    if (/\bsponsored\b|\bad\b\s*·|\bpromoted\b/.test(text)) return true;
-    if (/\bsponsored\b|\bad\b/.test(aria)) return true;
-    if (card.querySelector('[data-ad], [aria-label*="Sponsored" i], [aria-label*="Ad" i]')) {
+  function isReviewQuote(str = "") {
+    const s = str.trim();
+    if (!s) return false;
+    if (/^[“"'].*[”"']$/.test(s)) return true;
+    if (
+      /\b(best|top|great|awesome|amazing|incredible|painless|friendly|recommend|staff|hygienists?|filling|dentist in)\b/i.test(s) &&
+      s.split(/\s+/).length >= 4
+    ) {
       return true;
     }
     return false;
   }
 
-  function emit(action, payload) {
-    try {
-      chrome.runtime.sendMessage({ action, ...payload }, () => {
-        void chrome.runtime.lastError;
-      });
-    } catch {}
+  function isJunkType(label = "") {
+    const clean = label.trim().toLowerCase();
+    if (!clean || clean.length < 3 || clean.length > 40) return true;
+    if (isReviewQuote(label)) return true;
+    if (NON_CATEGORY_LABELS.has(clean)) return true;
+    if (/^(book|order|reserve|get|view|see|open|closed|reviews?)\b/i.test(clean)) return true;
+    if (/\d/.test(clean)) return true;
+    return false;
   }
 
-  async function saveBuffer(jobId, patch) {
-    if (!jobId) return;
-    const key = `streamBuffer_${jobId}`;
+  function unwrapUrl(rawHref = "") {
+    if (!rawHref) return "";
     try {
-      const current = (await chrome.storage.local.get(key))[key] || { items: [] };
-      const next = {
-        ...current,
-        ...patch,
-        items: patch.appendItems
-          ? [...(current.items || []), ...patch.appendItems]
-          : current.items || [],
-        updatedAt: Date.now()
-      };
-      delete next.appendItems;
-      await chrome.storage.local.set({ [key]: next });
-    } catch {}
+      const u = new URL(rawHref, location.origin);
+      if (u.hostname.includes("google.") && (u.pathname === "/url" || u.pathname === "/aclk")) {
+        const target = u.searchParams.get("q") || u.searchParams.get("url") || u.searchParams.get("adurl");
+        if (target) return unwrapUrl(target);
+      }
+      return u.toString();
+    } catch (_) {
+      return "";
+    }
   }
 
-  async function runStreamScrape(targetCount, jobId) {
+  function isBusinessWebsite(urlStr) {
+    try {
+      const u = new URL(urlStr);
+      if (!/^https?:$/.test(u.protocol)) return false;
+      const host = u.hostname.toLowerCase();
+      return !BLOCKED_HOSTS.some(
+        (b) => host === b || host.endsWith("." + b) || (b === "google." && host.includes("google."))
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function extractWebsiteStrict(root) {
+    if (!root) return "";
+    const prioritySelectors = [
+      'a[data-item-id="authority"]',
+      'a[aria-label*="Website" i]',
+      'a[data-tooltip*="website" i]'
+    ];
+    for (const sel of prioritySelectors) {
+      for (const el of root.querySelectorAll(sel)) {
+        const unwrapped = unwrapUrl(el.getAttribute("href") || el.href || "");
+        if (isBusinessWebsite(unwrapped)) return unwrapped;
+      }
+    }
+    for (const el of root.querySelectorAll('a[href^="http"], a[href^="/url"]')) {
+      const text = (el.textContent || "").trim().toLowerCase();
+      if (text === "website" || text.startsWith("website ")) {
+        const unwrapped = unwrapUrl(el.getAttribute("href") || el.href || "");
+        if (isBusinessWebsite(unwrapped)) return unwrapped;
+      }
+    }
+    return "";
+  }
+
+  function cleanPhone(raw = "") {
+    const candidate = raw.replace(/^tel:/i, "").trim();
+    const digits = candidate.replace(/\D/g, "");
+    if (digits.length < 7 || digits.length > 15) return "";
+    if (/^\d{1,2}[./-]\d{1,2}([./-]\d{2,4})?$/.test(candidate)) return "";
+    return candidate.replace(/\s+/g, " ");
+  }
+
+  function extractPhoneStrict(root) {
+    if (!root) return "";
+    const telEl = root.querySelector('a[href^="tel:"]');
+    if (telEl) {
+      const p = cleanPhone(telEl.getAttribute("href") || "");
+      if (p) return p;
+    }
+    const btnSelectors = [
+      'button[data-item-id^="phone"]',
+      'a[data-item-id^="phone"]',
+      'button[aria-label*="Phone" i]',
+      'a[aria-label*="Phone" i]'
+    ];
+    for (const sel of btnSelectors) {
+      const el = root.querySelector(sel);
+      if (el) {
+        const raw = el.getAttribute("aria-label") || el.textContent || "";
+        const p = cleanPhone(raw.replace(/^(phone|call)[:\s]*/i, ""));
+        if (p) return p;
+      }
+    }
+    for (const line of (root.innerText || "").split("\n")) {
+      if (/\b(phone|tel|mobile|whatsapp)\b/i.test(line)) {
+        const m = line.match(/\+?\d[\d().\-\s]{6,18}\d/);
+        if (m) {
+          const p = cleanPhone(m[0]);
+          if (p) return p;
+        }
+      }
+    }
+    return "";
+  }
+
+  function extractRating(root) {
+    if (!root) return "";
+    const ariaEl = root.querySelector('[aria-label*="stars" i], [aria-label*="rating" i]');
+    if (ariaEl) {
+      const aria = ariaEl.getAttribute("aria-label") || "";
+      const m = aria.match(/([0-5](?:[.,]\d)?)\s*(?:stars?|★)/i);
+      if (m) return m[1].replace(",", ".");
+    }
+    const m = (root.innerText || "").match(/\b([0-5]\.\d)\s*(?:\(\d[\d,]*\)|reviews?)?/i);
+    return m ? m[1] : "";
+  }
+
+  function extractTypeFromDetails(pane, businessName = "") {
+    if (!pane) return "";
+    const candidates = [
+      ...pane.querySelectorAll('button[jsaction*="category"], button[aria-label*="category" i], span.DkEaL')
+    ];
+    for (const el of candidates) {
+      const txt = (el.textContent || "").trim();
+      if (txt && !namesMatch(txt, businessName) && !isJunkType(txt)) return txt;
+    }
+    const headerBlock = pane.querySelector("h1")?.parentElement?.parentElement;
+    if (headerBlock) {
+      for (const btn of headerBlock.querySelectorAll("button")) {
+        const txt = (btn.textContent || "").trim();
+        if (!namesMatch(txt, businessName) && !isJunkType(txt)) return txt;
+      }
+    }
+    return "";
+  }
+
+  function isSponsoredCard(card) {
+    const aria = (card.querySelector('[aria-label*="Sponsored" i], [aria-label*="Ad" i]')?.getAttribute("aria-label") || "").toLowerCase();
+    if (/\bsponsored\b|\bad\b/.test(aria)) return true;
+    const lines = (card.innerText || "").split("\n").map((s) => s.trim().toLowerCase());
+    return lines.some((l) => l === "sponsored" || l === "ad" || l.startsWith("sponsored ·"));
+  }
+
+  function parseCards(meta) {
     const feed = document.querySelector('div[role="feed"]');
-    if (!feed) {
-      await saveBuffer(jobId, { status: "error", error: "Results feed not found on Google Maps." });
-      emit("SCRAPE_ERROR", { jobId, error: "Results feed not found on Google Maps." });
-      return;
-    }
-
-    await saveBuffer(jobId, {
-      status: "scrolling",
-      loaded: 0,
-      target: targetCount,
-      items: []
-    });
-
-    let links = [];
-    let stagnantRounds = 0;
-    let scrollAttempts = 0;
-    const maxScrollAttempts = 300;
-
-    while (
-      (!targetCount || links.length < targetCount) &&
-      scrollAttempts < maxScrollAttempts &&
-      !stopFlag
-    ) {
-      const prevCount = links.length;
-      feed.scrollTop = feed.scrollHeight;
-      feed.scrollBy(0, 1800);
-      await sleep(1000);
-
-      links = Array.from(document.querySelectorAll('a[href*="/maps/place/"]'));
-      const loaded = targetCount ? Math.min(links.length, targetCount) : links.length;
-      await saveBuffer(jobId, { status: "scrolling", loaded, target: targetCount });
-      emit("SCRAPE_HEARTBEAT", { jobId, phase: "scrolling", loaded, target: targetCount });
-
-      if (links.length === prevCount) {
-        stagnantRounds++;
-        if (stagnantRounds >= 4) break;
-      } else {
-        stagnantRounds = 0;
-      }
-      scrollAttempts++;
-    }
-
-    const targets = targetCount ? links.slice(0, targetCount) : links;
-    if (targets.length === 0) {
-      await saveBuffer(jobId, { status: "complete", stopped: stopFlag, items: [] });
-      emit("SCRAPE_COMPLETE", { jobId, stopped: stopFlag });
-      return;
-    }
-
+    const container = feed || document;
+    const links = [...container.querySelectorAll('a[href*="/maps/place/"]')];
     const seen = new Set();
-    let batch = [];
+    const rows = [];
 
-    for (let i = 0; i < targets.length; i++) {
-      if (stopFlag) break;
+    for (const a of links) {
+      const card = a.closest('div[role="article"]') || a.parentElement?.parentElement;
+      if (!card || seen.has(a.href)) continue;
+      seen.add(a.href);
 
-      try {
-        const link = targets[i];
-        const hrefSnapshot = link.href || "";
-        const sponsored = isSponsoredCard(link);
+      const rawName = a.getAttribute("aria-label") || card.querySelector('[class*="fontHeadlineSmall"], h2, h3')?.textContent || "";
+      const name = cleanBusinessName(rawName);
+      if (!name) continue;
 
-        link.scrollIntoView({ behavior: "instant", block: "center" });
-        link.click();
-        await sleep(850);
+      const lines = (card.innerText || "").split("\n").map((l) => l.trim()).filter(Boolean);
+      const cardType =
+        lines.find((l) => !namesMatch(l, name) && !isJunkType(l)) || "";
 
-        const name =
-          document.querySelector("h1.DUwDvf")?.innerText.trim() ||
-          link.getAttribute("aria-label") ||
-          "";
+      rows.push({
+        business_name: name,
+        type: cardType,
+        rating: extractRating(card),
+        website: "",
+        email: "",
+        phone_whatsapp: "",
+        badge: isSponsoredCard(card) ? "Sponsored" : "Organic",
+        maps_url: a.href,
+        niche: meta?.niche || "",
+        city_state: meta?.cityState || "",
+        country: meta?.country || ""
+      });
+    }
+    return rows;
+  }
 
-        const dedupeKey = `${name.toLowerCase()}|${hrefSnapshot.split("?")[0]}`;
-        if (name && !seen.has(dedupeKey)) {
-          seen.add(dedupeKey);
-
-          const category =
-            document.querySelector('button[jsaction*="category"]')?.innerText.trim() || "N/A";
-          const ratingEl = document.querySelector('div.F7nice span[aria-hidden="true"]');
-          const rating = ratingEl ? ratingEl.innerText.trim() : "N/A";
-          const websiteEl = document.querySelector('a[data-item-id="authority"]');
-          const website = websiteEl ? websiteEl.href : "N/A";
-          const phoneBtn = document.querySelector('button[data-item-id^="phone:"]');
-          let phone = "N/A";
-          if (phoneBtn) {
-            const aria = phoneBtn.getAttribute("aria-label") || "";
-            phone = aria.replace(/^Phone:\s*/i, "").trim() || phoneBtn.innerText.trim();
-          }
-          const mapsUrl = hrefSnapshot || "N/A";
-
-          batch.push({ name, category, website, phone, rating, mapsUrl, sponsored });
+  async function waitForPane(expectedName, previousH1, cardSelectionDelay = 400) {
+    for (let w = 0; w < 10; w++) {
+      await sleep(cardSelectionDelay);
+      const panes = [...document.querySelectorAll('div[role="main"]')];
+      for (const p of panes) {
+        const h1 = cleanBusinessName(p.querySelector("h1")?.textContent || "");
+        if (h1 && h1 !== previousH1 && namesMatch(h1, expectedName)) {
+          return { pane: p, h1 };
         }
-
-        if (i % 3 === 0) {
-          emit("SCRAPE_HEARTBEAT", { jobId, phase: "parsing", loaded: i + 1, target: targets.length });
-        }
-
-        if (batch.length >= 5 || i === targets.length - 1) {
-          if (batch.length > 0) {
-            await saveBuffer(jobId, { status: "streaming", appendItems: batch });
-            emit("SCRAPE_BATCH", { jobId, items: batch, index: i + 1, total: targets.length });
-            batch = [];
-          }
-        }
-      } catch {
-        // Skip single broken card and continue
       }
     }
+    return { pane: null, h1: previousH1 };
+  }
 
-    if (batch.length > 0) {
-      await saveBuffer(jobId, { status: "streaming", appendItems: batch });
-      emit("SCRAPE_BATCH", { jobId, items: batch, index: targets.length, total: targets.length });
+  async function enrichFromDetailsPanel(rows, maxDetails = 80, cardSelectionDelay = 400) {
+    const feed = document.querySelector('div[role="feed"]');
+    const links = [...(feed || document).querySelectorAll('a[href*="/maps/place/"]')];
+    const byUrl = new Map(links.map((a) => [a.href, a]));
+
+    let lastH1 = cleanBusinessName(document.querySelector('div[role="main"] h1')?.textContent || "");
+    const limit = Math.min(rows.length, maxDetails);
+
+    for (let i = 0; i < limit; i++) {
+      if (stopRequested) break;
+      const row = rows[i];
+      const link = byUrl.get(row.maps_url);
+      if (!link) continue;
+
+      row.website = "";
+      row.phone_whatsapp = "";
+
+      link.scrollIntoView({ block: "center" });
+      link.click();
+
+      const { pane, h1 } = await waitForPane(row.business_name, lastH1, cardSelectionDelay);
+      if (!pane) continue;
+      lastH1 = h1;
+
+      const site = extractWebsiteStrict(pane);
+      const phone = extractPhoneStrict(pane);
+      const rating = extractRating(pane);
+      const detailType = extractTypeFromDetails(pane, row.business_name);
+      const waMatch = (pane.innerHTML || "").match(/https?:\/\/(?:wa\.me|api\.whatsapp\.com)\/[^"'<\s&]+/i);
+
+      if (site) row.website = site;
+      if (phone) row.phone_whatsapp = phone;
+      if (rating) row.rating = rating;
+      if (detailType) row.type = detailType;
+      else if (isJunkType(row.type)) row.type = "";
+
+      if (waMatch) {
+        const wa = waMatch[0].replace(/&amp;/g, "&");
+        if (!row.phone_whatsapp.includes(wa)) {
+          row.phone_whatsapp = row.phone_whatsapp ? `${row.phone_whatsapp} | ${wa}` : wa;
+        }
+      }
+
+      chrome.runtime.sendMessage({
+        type: "PARTIAL_LEADS",
+        leads: rows,
+        round: `details ${i + 1}/${limit}`,
+        maxScrolls: limit
+      });
+      if (cardSelectionDelay > 0) await sleep(cardSelectionDelay);
+    }
+  }
+
+  async function scrollAndCollect({ maxScrolls = 15, fetchDetails = true, maxDetails = 80, meta = {}, cardSelectionDelay = 400 }) {
+    stopRequested = false;
+    const feed = document.querySelector('div[role="feed"]');
+    let lastCount = 0;
+    let idleRounds = 0;
+
+    for (let i = 0; i < maxScrolls; i++) {
+      if (stopRequested) break;
+      const current = parseCards(meta);
+      chrome.runtime.sendMessage({
+        type: "PARTIAL_LEADS",
+        leads: current,
+        round: i + 1,
+        maxScrolls
+      });
+
+      if (current.length === lastCount) {
+        idleRounds++;
+        if (idleRounds >= 3) break;
+      } else {
+        idleRounds = 0;
+        lastCount = current.length;
+      }
+
+      if (feed) feed.scrollTop = feed.scrollHeight;
+      else window.scrollBy(0, 900);
+      await sleep(1800);
     }
 
-    await saveBuffer(jobId, { status: "complete", stopped: stopFlag });
-    emit("SCRAPE_COMPLETE", { jobId, stopped: stopFlag });
+    const rows = parseCards(meta);
+    if (fetchDetails && !stopRequested && maxDetails > 0) {
+      await enrichFromDetailsPanel(rows, maxDetails, cardSelectionDelay);
+    }
+    return rows;
   }
+
+  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message?.type === "STOP_EXTRACTION") {
+      stopRequested = true;
+      sendResponse({ ok: true });
+      return;
+    }
+    if (message?.type === "START_EXTRACTION") {
+      scrollAndCollect(message.options || {})
+        .then((leads) => sendResponse({ ok: true, leads }))
+        .catch((err) => sendResponse({ ok: false, error: String(err) }));
+      return true;
+    }
+  });
 })();

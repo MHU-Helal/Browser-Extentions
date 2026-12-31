@@ -1,123 +1,206 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <style>
-    body { width: 300px; font-family: system-ui, sans-serif; padding: 12px; margin: 0; }
-    h3 { margin: 0 0 10px; font-size: 16px; color: #1a73e8; }
-    label { display: block; font-size: 12px; font-weight: 600; margin-top: 8px; }
-    input[type="text"], input[type="number"], input[type="password"], select {
-      width: 100%; box-sizing: border-box; padding: 6px; margin-top: 4px;
-      border: 1px solid #ccc; border-radius: 4px; font-size: 13px;
-    }
-    .manual-input { margin-top: 4px; display: none; }
-    .options { margin-top: 10px; padding: 8px; background: #f8f9fa; border-radius: 4px; border: 1px solid #e0e0e0; }
-    .checkbox-label { display: flex; align-items: center; gap: 6px; font-weight: 400; margin-top: 4px; cursor: pointer; }
-    button { width: 100%; margin-top: 10px; padding: 8px; border: none; border-radius: 4px; font-weight: 600; cursor: pointer; }
-    #startBtn { background: #1a73e8; color: white; }
-    #status { font-size: 12px; color: #555; margin-top: 10px; line-height: 1.4; }
-    .hint { font-size: 11px; color: #666; margin-top: 3px; }
-  </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DecodeMH LeadPro</title>
+  <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
-  <h3>LeadMarket</h3>
+  <main class="app">
+    <header class="header">
+      <h1>DecodeMH LeadPro</h1>
+      <span id="countBadge" class="badge">0 leads</span>
+    </header>
 
-  <label>Niche</label>
-  <input id="niche" type="text" placeholder="e.g., dental clinics, logistics companies" />
+    <nav class="tabs" aria-label="Extension sections">
+      <button class="tab active" data-tab="scrapping" type="button">Scrapping</button>
+      <button class="tab" data-tab="dashboard" type="button">Dashboard</button>
+      <button class="tab" data-tab="outreach" type="button">OutReach</button>
+      <button class="tab" data-tab="whatsapp" type="button">Whatsapp</button>
+      <button class="tab" data-tab="template" type="button">Template</button>
+      <button class="tab" data-tab="csv" type="button">CSV Merge</button>
+      <button class="tab" data-tab="settings" type="button">Settings</button>
+    </nav>
 
-  <label for="countrySelect">Country</label>
-  <select id="countrySelect">
-    <option value="">-- Select Country --</option>
-    <option>Australia</option>
-    <option>Bangladesh</option>
-    <option>Canada</option>
-    <option>Germany</option>
-    <option>India</option>
-    <option>Saudi Arabia</option>
-    <option>Singapore</option>
-    <option>United Arab Emirates</option>
-    <option>United Kingdom</option>
-    <option>United States</option>
-    <option value="__manual__">Manual Input...</option>
-  </select>
-  <input id="countryManual" class="manual-input" type="text" placeholder="Type country name..." />
+    <div id="tab-scrapping" class="tab-panel">
+      <section class="card">
+        <div class="section-title">Search &amp; extract</div>
+        <div class="grid-3">
+          <label>Niche<input id="niche" type="text" placeholder="e.g. Dentists" /></label>
+          <label>City / State<input id="cityState" type="text" placeholder="e.g. New York" /></label>
+          <label>Country<input id="country" type="text" placeholder="e.g. USA" /></label>
+        </div>
+        <div class="row actions">
+          <button id="openSearchBtn" class="btn secondary">Open / Search Maps</button>
+          <button id="startBtn" class="btn primary">Extract &amp; Scan</button>
+          <button id="stopBtn" class="btn danger" disabled>Stop</button>
+          <button id="exportBtn" class="btn success" disabled>Export CSV</button>
+          <button id="clearBtn" class="btn ghost">Clear Leads</button>
+        </div>
+        <div id="status" class="status progress-status">Ready. Open a Google Maps search tab or enter query details.</div>
+      </section>
 
-  <label for="state">State / Province</label>
-  <input id="state" type="text" list="usStates" placeholder="e.g., California (optional)" />
-  <datalist id="usStates">
-    <option value="Alabama"></option>
-    <option value="Alaska"></option>
-    <option value="Arizona"></option>
-    <option value="Arkansas"></option>
-    <option value="California"></option>
-    <option value="Colorado"></option>
-    <option value="Connecticut"></option>
-    <option value="Delaware"></option>
-    <option value="Florida"></option>
-    <option value="Georgia"></option>
-    <option value="Hawaii"></option>
-    <option value="Idaho"></option>
-    <option value="Illinois"></option>
-    <option value="Indiana"></option>
-    <option value="Iowa"></option>
-    <option value="Kansas"></option>
-    <option value="Kentucky"></option>
-    <option value="Louisiana"></option>
-    <option value="Maine"></option>
-    <option value="Maryland"></option>
-    <option value="Massachusetts"></option>
-    <option value="Michigan"></option>
-    <option value="Minnesota"></option>
-    <option value="Mississippi"></option>
-    <option value="Missouri"></option>
-    <option value="Montana"></option>
-    <option value="Nebraska"></option>
-    <option value="Nevada"></option>
-    <option value="New Hampshire"></option>
-    <option value="New Jersey"></option>
-    <option value="New Mexico"></option>
-    <option value="New York"></option>
-    <option value="North Carolina"></option>
-    <option value="North Dakota"></option>
-    <option value="Ohio"></option>
-    <option value="Oklahoma"></option>
-    <option value="Oregon"></option>
-    <option value="Pennsylvania"></option>
-    <option value="Rhode Island"></option>
-    <option value="South Carolina"></option>
-    <option value="South Dakota"></option>
-    <option value="Tennessee"></option>
-    <option value="Texas"></option>
-    <option value="Utah"></option>
-    <option value="Vermont"></option>
-    <option value="Virginia"></option>
-    <option value="Washington"></option>
-    <option value="West Virginia"></option>
-    <option value="Wisconsin"></option>
-    <option value="Wyoming"></option>
-  </datalist>
+      <section class="card table-wrap">
+        <table>
+          <thead><tr><th>Business</th><th>Website</th><th>Email</th><th>Phone / WhatsApp</th></tr></thead>
+          <tbody id="previewBody"></tbody>
+        </table>
+      </section>
 
-  <label for="limit">Minimum leads to collect (optional)</label>
-  <input id="limit" type="number" min="1" max="1000" placeholder="Leave blank to scan to the bottom" />
-  <div class="hint">If set, collection stops when this many listings are collected or Maps runs out.</div>
+    </div>
 
-  <div class="options">
-    <label class="checkbox-label">
-      <input type="checkbox" id="collectEmails" checked />
-      Collect emails from websites (@ scan)
-    </label>
-    <label class="checkbox-label">
-      <input type="checkbox" id="checkWhatsapp" checked />
-      Check WhatsApp availability
-    </label>
-  </div>
+    <div id="tab-dashboard" class="tab-panel" hidden>
+      <section class="card dashboard-card">
+        <div class="row between">
+          <div>
+            <div class="section-title">Lead Dashboard</div>
+            <span class="hint">Edit any field. Changes save automatically.</span>
+          </div>
+          <div class="row">
+            <span id="dashboardCount" class="badge">0 rows</span>
+            <input id="dashboardSearch" class="dashboard-search" type="search" placeholder="Search dashboard..." aria-label="Search dashboard" />
+            <button id="dashboardFullScreenBtn" class="btn ghost" type="button">Full-Size Tab</button>
+            <button id="dashboardDefaultSizeBtn" class="btn ghost" type="button">Default Size</button>
+            <button id="dashboardScanMissingBtn" class="btn secondary" type="button">Scan Missing Emails</button>
+            <button id="dashboardCheckDuplicatesBtn" class="btn ghost" type="button">Check Duplicates</button>
+            <button id="dashboardExportBtn" class="btn success" disabled>Export Master CSV</button>
+          </div>
+        </div>
+        <div id="dashboardStatus" class="status">No stored lead data.</div>
+        <div id="dashboardQueueStatus" class="status">Queue: 0 queued, 0 sent, 0 failed.</div>
+        <div class="dashboard-scroll">
+          <table class="dashboard-table">
+            <thead>
+              <tr>
+                <th>Business</th>
+                <th>Type</th>
+                <th>Rating</th>
+                <th>Website</th>
+                <th>Email</th>
+                <th>Phone / WhatsApp</th>
+                <th>Badge</th>
+                <th>Niche</th>
+                <th>City / State</th>
+                <th>Country</th>
+                <th>Maps URL</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="dashboardBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
 
-  <label for="relayToken">Local relay token</label>
-  <input id="relayToken" type="password" autocomplete="off" placeholder="Set in smtp-relay/.env" />
-  <div class="hint">Collected leads are saved to smtp-relay/data/leads.csv.</div>
+    <div id="tab-outreach" class="tab-panel" hidden>
+      <section class="card">
+        <div class="section-title">Gmail Outreach</div>
+        <span class="hint">Requires the local Nodemailer server and Gmail app password.</span>
+        <div class="outreach-mini-dashboard">
+          <div class="outreach-stat"><strong id="outreachSentCount">0</strong><span>Sent</span></div>
+          <div class="outreach-stat"><strong id="outreachResentCount">0</strong><span>Resent</span></div>
+          <div class="outreach-stat"><strong id="outreachQueuedCount">0</strong><span>Queued</span></div>
+          <div class="outreach-stat"><strong id="outreachNotSentCount">0</strong><span>Not sent</span></div>
+        </div>
+        <div class="grid-2">
+          <label>Subject<input id="gmailSubject" type="text" value="Quick question for {{business_name}}" /></label>
+          <label>From name<input id="gmailFromName" type="text" value="M.Helal" /></label>
+        </div>
+        <label>Send leads with email status
+          <select id="gmailStatusFilter">
+            <option value="All statuses">All statuses</option>
+            <option value="Not sent">Not sent</option>
+            <option value="Pending">Pending</option>
+            <option value="Queued">Queued</option>
+            <option value="Sending">Sending</option>
+            <option value="Sent">Sent</option>
+            <option value="Resent">Resent</option>
+            <option value="Failed">Failed</option>
+          </select>
+        </label>
+        <button id="sendGmailBtn" class="btn primary">Send Gmail to Email Leads</button>
+        <div id="gmailStatus" class="status">Start the local server and configure .env before sending.</div>
+        <div id="outreachQueueStatus" class="status">Queue: 0 queued, 0 sent, 0 failed.</div>
+      </section>
+    </div>
 
-  <button id="startBtn">Search Maps &amp; Collect Leads</button>
-  <div id="status">Enter a niche and location to start.</div>
+    <div id="tab-whatsapp" class="tab-panel" hidden>
+      <section class="card">
+        <div class="section-title">WhatsApp Outreach</div>
+        <span class="hint">Opens WhatsApp Web links for manual send.</span>
+        <div class="grid-2">
+          <label>Default country code<input id="whatsappCountryCode" type="text" value="1" /></label>
+          <label>Max links<input id="whatsappMaxLinks" type="number" min="1" max="50" value="10" /></label>
+        </div>
+        <button id="sendWhatsappBtn" class="btn success">Open WhatsApp Web Links</button>
+        <div id="whatsappStatus" class="status">Phone numbers must include a country code or use the default country code.</div>
+      </section>
+    </div>
+
+    <div id="tab-template" class="tab-panel" hidden>
+      <section class="card">
+        <div class="section-title">Gmail HTML Template</div>
+        <label>HTML email template
+          <textarea id="gmailTemplate" rows="8">&lt;p&gt;Hi {{business_name}},&lt;/p&gt;
+&lt;p&gt;I found your business in {{city_state}} and wanted to reach out.&lt;/p&gt;
+&lt;p&gt;Best,&lt;br&gt;{{from_name}}&lt;/p&gt;</textarea>
+        </label>
+        <span class="hint">Placeholders: {{business_name}}, {{type}}, {{niche}}, {{city_state}}, {{country}}, {{from_name}}, {{greeting}}</span>
+      </section>
+      <section class="card">
+        <div class="section-title">WhatsApp Message Template</div>
+        <label>WhatsApp message
+          <textarea id="whatsappTemplate" rows="6">Hi {{business_name}}, I found your business in {{city_state}} and wanted to reach out. Would you be open to a quick conversation?</textarea>
+        </label>
+        <span class="hint">Placeholders: {{business_name}}, {{type}}, {{niche}}, {{city_state}}, {{country}}</span>
+      </section>
+    </div>
+
+    <div id="tab-csv" class="tab-panel" hidden>
+      <section class="card">
+        <div class="section-title">CSV Merge</div>
+        <span class="hint">Master CSV is the base. Additional CSV files are merged into it. If no master is selected, current stored leads are the master.</span>
+        <label>Master CSV file<input id="masterCsvFile" type="file" accept=".csv,text/csv" /></label>
+        <label>Additional CSV files to merge<input id="csvMergeFiles" type="file" accept=".csv,text/csv" multiple /></label>
+        <button id="mergeCsvBtn" class="btn secondary" disabled>Merge &amp; Dedupe</button>
+        <div id="mergeStatus" class="status">No CSV files selected.</div>
+      </section>
+    </div>
+
+    <div id="tab-settings" class="tab-panel" hidden>
+      <section class="card">
+        <div class="section-title">Extraction Options</div>
+        <div class="row between">
+          <label class="checkbox"><input id="scanWebsites" type="checkbox" checked />Scan websites</label>
+          <label class="checkbox"><input id="fetchDetails" type="checkbox" checked />Fetch details</label>
+          <label class="checkbox"><input id="includeSponsored" type="checkbox" checked />Keep sponsored</label>
+        </div>
+        <div class="row between settings">
+          <label class="inline">Max scrolls<input id="maxScrolls" type="number" min="1" max="100" value="15" /></label>
+          <label class="inline">Max details<input id="maxDetails" type="number" min="0" max="300" value="80" /></label>
+          <label class="inline">Concurrency<input id="concurrency" type="number" min="1" max="8" value="4" /></label>
+        </div>
+      </section>
+      <section class="card">
+        <div class="section-title">Automation Delays</div>
+        <span class="hint">Adjust delays to reduce blocking or avoid rapid automated actions.</span>
+        <label>Delay between map card selections (milliseconds)
+          <input id="cardSelectionDelay" type="number" min="0" max="10000" value="400" />
+        </label>
+        <div class="grid-2">
+          <label>Gmail delay minimum (ms)<input id="emailSendDelayMin" type="number" min="0" max="30000" value="750" /></label>
+          <label>Gmail delay maximum (ms)<input id="emailSendDelayMax" type="number" min="0" max="30000" value="1500" /></label>
+        </div>
+        <span class="hint">Each Gmail send waits a random duration inside this range.</span>
+        <button id="startServerBtn" class="btn primary">Start Local Server</button>
+        <div id="serverStatus" class="status">Native Messaging host must be installed first.</div>
+        <div id="settingsStatus" class="status">Settings save automatically.</div>
+      </section>
+    </div>
+  </main>
+
   <script src="popup.js"></script>
 </body>
 </html>

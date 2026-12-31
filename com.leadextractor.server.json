@@ -1,0 +1,9 @@
+{
+  "name": "com.leadextractor.server",
+  "description": "Lead Extractor local outreach server launcher",
+  "path": "C:\\xampp\\htdocs\\Extension\\Lead-Market-Pro\\lead-extractor\\native-host.bat",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://ippdhnboodhhmnnghpcejmgjjefieceg/"
+  ]
+}

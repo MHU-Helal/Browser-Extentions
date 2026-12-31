@@ -1,40 +1,36 @@
 {
   "manifest_version": 3,
-  "name": "LeadMarket",
-  "version": "1.1.0",
-  "description": "Collect Google Maps leads by niche and location, enrich them, and save them to a local lead file.",
-  "permissions": ["activeTab", "tabs", "scripting", "storage"],
+  "name": "DecodeMH LeadPro",
+  "version": "1.0.0",
+  "description": "Extract Google Maps leads, scan websites for emails/WhatsApp, tag sponsored listings, deduplicate, and export CSV.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "downloads",
+    "tabs",
+    "nativeMessaging",
+    "alarms"
+  ],
   "host_permissions": [
     "https://www.google.com/maps/*",
-    "https://www.google.com.bd/maps/*",
-    "https://www.google.co.uk/maps/*",
-    "https://www.google.ae/maps/*",
-    "http://127.0.0.1:3847/*"
+    "https://maps.google.com/*",
+    "http://*/*",
+    "https://*/*",
+    "http://127.0.0.1:3000/*"
   ],
-  "optional_host_permissions": ["http://*/*", "https://*/*"],
-  "icons": {
-    "16": "icons/icon.svg",
-    "48": "icons/icon.svg",
-    "128": "icons/icon.svg"
-  },
   "background": {
     "service_worker": "background.js"
   },
   "action": {
     "default_popup": "popup.html",
-    "default_icon": {
-      "16": "icons/icon.svg",
-      "48": "icons/icon.svg",
-      "128": "icons/icon.svg"
-    }
+    "default_title": "DecodeMH LeadPro"
   },
   "content_scripts": [
     {
       "matches": [
         "https://www.google.com/maps/*",
-        "https://www.google.com.bd/maps/*",
-        "https://www.google.co.uk/maps/*",
-        "https://www.google.ae/maps/*"
+        "https://maps.google.com/*"
       ],
       "js": ["content.js"],
       "run_at": "document_idle"
